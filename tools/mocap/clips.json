@@ -15,6 +15,6 @@
   { "name": "stickSwing", "file": "002/02_07",  "start": 110,  "end": 200,  "loop": false },
   { "name": "stickHeavy", "file": "002/02_07",  "start": 800,  "end": 940,  "loop": false },
   { "name": "roll",       "file": "127/127_23", "start": 60,   "end": 240,  "loop": false },
-  { "name": "hurt",       "file": "090/90_18",  "start": 72,   "end": 108,  "loop": false },
+  { "name": "hurt",       "file": "090/90_18",  "start": 72,   "end": 92,  "loop": false },
   { "name": "down",       "file": "090/90_18",  "start": 72,   "end": 210,  "loop": false }
 ]
