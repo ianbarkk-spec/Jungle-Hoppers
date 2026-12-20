@@ -240,9 +240,9 @@ export class View {
     const br = this.boss.root;
     const bk = 1 - Math.exp(-dt * 20);
     br.position.x += (b.pos.x - br.position.x) * bk; br.position.y += (b.pos.y - br.position.y) * bk; br.position.z += (b.pos.z - br.position.z) * bk;
-    br.rotation.y = lerpAngle(br.rotation.y, b.yaw, bk);
-    const bg: Gait = b.ai === 'sleep' ? 'sit' : b.ai === 'stalk' ? 'walk' : b.ai === 'swipeWindup' || b.ai === 'pounceWindup' ? 'crouch'
-      : b.ai === 'swipe' ? 'swipe' : b.ai === 'pounce' ? 'pounce' : b.ai === 'roar' ? 'roar' : b.ai === 'stunned' ? 'stun' : 'dead';
+    br.rotation.y = b.ai === 'spin' ? b.yaw : lerpAngle(br.rotation.y, b.yaw, bk);
+    const bg: Gait = b.ai === 'sleep' ? 'sit' : b.ai === 'stalk' ? 'walk' : b.ai === 'swipeWindup' || b.ai === 'pounceWindup' || b.ai === 'spinWindup' ? 'crouch'
+      : b.ai === 'swipe' || b.ai === 'spin' ? 'swipe' : b.ai === 'pounce' ? 'pounce' : b.ai === 'roar' ? 'roar' : b.ai === 'stunned' ? 'stun' : 'dead';
     this.boss.pose(bg, bg === 'walk' || bg === 'crouch' || bg === 'roar' || bg === 'stun' ? this.time : this.bossT);
     br.scale.setScalar(2.4 * (b.hurtT > 0 ? 1.05 : 1));
 

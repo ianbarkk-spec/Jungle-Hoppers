@@ -82,3 +82,16 @@ describe('attacks', () => {
     expect(p.attack).toBeNull();
   });
 });
+
+describe('dodging', () => {
+  it('pressing slide in the middle of a swing cancels it and slides away', async () => {
+    const { stepPlayer } = await import('./player');
+    const t = { solids: [{ min: v3(-50, -1, -50), max: v3(50, 0, 50) }], water: [], climbables: [], vines: [] };
+    const p = mk(); p.weapon = 'stick';
+    for (let i = 0; i < 12; i++) stepPlayer(p, NO_INPUT, DT, t);
+    stepAttack(p, inp({ attack: true }), DT); stepAttack(p, NO_INPUT, DT);
+    expect(p.attack).not.toBeNull();
+    stepAttack(p, NO_INPUT, DT); stepPlayer(p, inp({ slide: true, moveZ: 1 }), DT, t);
+    expect(p.mode).toBe('slide'); expect(p.attack).toBeNull();
+  });
+});

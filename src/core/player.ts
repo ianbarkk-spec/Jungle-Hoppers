@@ -11,14 +11,14 @@ export type PlayerState = {
   weapon: 'fists' | 'stick'; anim: string; animTime: number; swingVine: number; checkpoint: number;
   // bookkeeping
   hopHeld: boolean; slideHeld: boolean; attackHeld: boolean; attackHoldT: number; comboT: number;
-  attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number; grabbing: boolean; dogHeld: boolean;
+  attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number; grabbing: boolean; dogHeld: boolean; vaultT: number;
 };
 
 export const TUNING = {
   run: 6, gravity: 25, hopMin: 1.2, hopMax: 2.8, hopChargeTime: 0.6,
   slideSpeed: 9, slideTime: 0.6, swim: 3.5, climb: 2.5, maxDt: 0.05,
   halfExtents: v3(0.35, 0.9, 0.35),
-  accel: 40, airAccel: 18, stepHeight: 0.45, height: 1.8, vineGrab: 1.5,
+  accel: 40, airAccel: 18, stepHeight: 0.45, height: 1.8, vineGrab: 1.5, vineThrow: 8.5, vineThrowUp: 6.5, swimHop: 2.0,
 } as const;
 
 const SLIDE_HALF = v3(0.35, 0.45, 0.35);
@@ -28,7 +28,7 @@ export function createPlayer(id: string, spawn: Vec3): PlayerState {
     id, pos: { ...spawn }, vel: v3(0, 0, 0), yaw: Math.PI, mode: 'air', hopCharge: 0, hearts: 5, invuln: 0, attack: null,
     weapon: 'fists', anim: 'idle', animTime: 0, swingVine: -1, checkpoint: 0,
     hopHeld: false, slideHeld: false, attackHeld: false, attackHoldT: 0, comboT: 0, attackQueued: false, attackComboNext: 0,
-    charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0, grabbing: false, dogHeld: false,
+    charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0, grabbing: false, dogHeld: false, vaultT: 0,
   };
 }
 
@@ -43,6 +43,16 @@ function climbableAt(p: Vec3, t: Terrain): AABB | null {
   const c = v3(p.x, p.y + 0.9, p.z);
   for (const w of t.climbables) if (pointInAABB(c, w)) return w;
   return null;
+}
+
+/** turn toward whichever side has a wall right next to the player */
+function faceWall(p: PlayerState, t: Terrain) {
+  const c = v3(p.pos.x, p.pos.y + TUNING.halfExtents.y + 0.05, p.pos.z);
+  for (const reach of [0.3, 0.6, 1.0]) {
+    for (const [dx, dz] of [[Math.sin(p.yaw), Math.cos(p.yaw)], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (boxHits(v3(c.x + dx * reach, c.y, c.z + dz * reach), TUNING.halfExtents, t.solids)) { p.yaw = Math.atan2(dx, dz); return; }
+    }
+  }
 }
 
 function moveBody(p: PlayerState, dt: number, t: Terrain, half: Vec3, step: number) {
@@ -99,7 +109,11 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
     const vine = t.vines[p.swingVine];
     if (!vine || hopPressed) {
       p.mode = 'air'; p.swingVine = -1; p.regrabT = 0.6;
-      p.vel.y = Math.max(p.vel.y, 0) + 3;
+      // let go: thrown forward (toward the stick, or the way you face) and up
+      const dx = w.mag > 0.2 ? w.x : Math.sin(p.yaw), dz = w.mag > 0.2 ? w.z : Math.cos(p.yaw);
+      const sp = Math.max(Math.hypot(p.vel.x, p.vel.z), TUNING.vineThrow);
+      p.vel.x = dx * sp; p.vel.z = dz * sp; p.vel.y = Math.max(p.vel.y, TUNING.vineThrowUp);
+      p.yaw = Math.atan2(dx, dz);
       setAnim(p, 'hopAir', dt);
       return;
     }
@@ -129,8 +143,8 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
       return;
     }
     if (!c) {
-      // reached the top: vault forward onto the ledge
-      p.mode = 'air'; p.regrabT = 0.4;
+      // reached the top: vault forward onto the ledge (the stick is ignored for a moment so the vault always lands)
+      p.mode = 'air'; p.regrabT = 0.4; p.vaultT = 0.45;
       p.vel.x = Math.sin(p.yaw) * 3.5; p.vel.z = Math.cos(p.yaw) * 3.5; p.vel.y = 5;
       setAnim(p, 'hopAir', dt);
       return;
@@ -148,8 +162,15 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
     if (!water) { p.mode = 'air'; }
     else {
       const floatY = water.max.y - 1.3;
+      // roots and ladders that reach into the water can be grabbed by swimming into them
+      if (p.regrabT <= 0 && (input.grab || w.mag > 0.3) && climbableAt(p.pos, t)) {
+        p.mode = 'climb'; p.vel = v3(0, 0, 0);
+        faceWall(p, t);
+        setAnim(p, 'climb', dt);
+        return;
+      }
       if (hopPressed && p.pos.y >= floatY - 0.25) {
-        p.mode = 'air'; p.vel.y = hopVelocity(TUNING.hopMin * 1.4);
+        p.mode = 'air'; p.vel.y = hopVelocity(TUNING.swimHop);
         p.vel.x = w.x * w.mag * TUNING.run * 0.7; p.vel.z = w.z * w.mag * TUNING.run * 0.7;
         setAnim(p, 'hopAir', dt);
         return;
@@ -196,8 +217,11 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
   let speed = TUNING.run;
   if (attacking) speed *= 0.3;
   if (p.charging) speed *= 0.5;
-  approach(p, w.x * w.mag * speed, w.z * w.mag * speed, onGround ? TUNING.accel : TUNING.airAccel, dt);
-  if (w.mag > 0.1 && !attacking) p.yaw = Math.atan2(w.x, w.z);
+  p.vaultT = Math.max(0, p.vaultT - dt);
+  if (p.vaultT <= 0 || onGround) {
+    approach(p, w.x * w.mag * speed, w.z * w.mag * speed, onGround ? TUNING.accel : TUNING.airAccel, dt);
+    if (w.mag > 0.1 && !attacking) p.yaw = Math.atan2(w.x, w.z);
+  }
 
   if (onGround) {
     if (hopPressed) { p.charging = true; p.hopCharge = 0; }
@@ -209,7 +233,8 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
         p.mode = 'air'; p.charging = false; p.hopCharge = 0;
       }
     }
-    if (p.mode === 'ground' && slidePressed && !attacking) {
+    if (p.mode === 'ground' && slidePressed) {
+      p.attack = null; p.attackQueued = false; // a slide is the dodge: it cancels a swing
       p.mode = 'slide'; p.slideT = TUNING.slideTime; p.charging = false; p.hopCharge = 0;
       if (w.mag > 0.1) p.yaw = Math.atan2(w.x, w.z);
       setAnim(p, 'slide', dt);
@@ -223,6 +248,7 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
   if (p.regrabT <= 0) {
     if ((input.grab || p.mode === 'air') && climbableAt(p.pos, t)) {
       p.mode = 'climb'; p.vel = v3(0, 0, 0); p.charging = false; p.attack = null;
+      faceWall(p, t);
       setAnim(p, 'climb', dt);
       return;
     }
@@ -261,8 +287,12 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
     p.vel.y = 0;
     if (wasAir) { p.mode = 'ground'; if (fallSpeed < -6) p.landT = 0.25; }
   } else if (!r.onGround && p.mode === 'ground') {
-    // walked off an edge (small drops while stepping down stairs are absorbed by gravity next frame)
-    if (p.vel.y < -1.5) p.mode = 'air';
+    if (p.charging) {
+      // ran off an edge while charging: hop anyway with the charge so far, rather than dropping
+      const k = p.hopCharge / TUNING.hopChargeTime;
+      p.vel.y = hopVelocity(TUNING.hopMin + (TUNING.hopMax - TUNING.hopMin) * k);
+      p.mode = 'air'; p.charging = false; p.hopCharge = 0;
+    } else if (p.vel.y < -1.5) p.mode = 'air'; // walked off an edge (stair-sized drops are absorbed next frame)
   }
 
   if (p.attack) setAnim(p, p.attack.kind, dt);

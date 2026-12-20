@@ -90,17 +90,44 @@ describe('Old Scar', () => {
     sim(1, () => stepBoss(b, [p], DT, arena)); expect(b.ai).toBe('sleep');
     p.pos.z = 15; stepBoss(b, [p], DT, arena); expect(b.ai).not.toBe('sleep');
   });
-  it('changes phase at 40 and 20 hp and dies at 0', () => {
+  it('changes phase at two thirds and one third health and dies at 0', () => {
     const b = createBoss(v3(0, 0, 0)); b.ai = 'stalk';
-    expect(b.hp).toBe(OLD_SCAR.hp);
-    damageBoss(b, 20, v3(0, 0, 5)); expect(b.phase).toBe(2);
-    damageBoss(b, 20, v3(0, 0, 5)); expect(b.phase).toBe(3);
-    damageBoss(b, 50, v3(0, 0, 5)); expect(b.hp).toBe(0); expect(b.ai).toBe('dead');
+    expect(b.hp).toBe(OLD_SCAR.hp); expect(OLD_SCAR.hp).toBe(90);
+    const hit = (n: number) => { b.hitCd = 0; damageBoss(b, n, v3(0, 0, 5)); };
+    hit(30); expect(b.phase).toBe(2);
+    hit(30); expect(b.phase).toBe(3);
+    hit(50); expect(b.hp).toBe(0); expect(b.ai).toBe('dead');
   });
   it('takes 1.5x damage from his blind left side', () => {
     const b = createBoss(v3(0, 0, 0)); b.ai = 'stalk'; b.yaw = 0; // faces +Z, his left is +X
     expect(damageBoss(b, 2, v3(5, 0, 0))).toBe(3);
+    b.hitCd = 0;
     expect(damageBoss(b, 2, v3(-5, 0, 0))).toBe(2);
+  });
+  it('shrugs off hits that come faster than twice a second, however many players swing', () => {
+    const b = createBoss(v3(0, 0, 0)); b.ai = 'stalk'; const p = player(0, 30);
+    expect(damageBoss(b, 2, v3(-5, 0, 0))).toBe(2);
+    expect(damageBoss(b, 2, v3(-5, 0, 0))).toBe(0);
+    sim(0.3, () => stepBoss(b, [p], DT, arena)); expect(damageBoss(b, 2, v3(-5, 0, 0))).toBe(0);
+    sim(0.25, () => stepBoss(b, [p], DT, arena)); expect(damageBoss(b, 2, v3(-5, 0, 0))).toBe(2);
+  });
+  it('whips his tail at a player who camps beside him; a hop clears it', () => {
+    const b = createBoss(v3(0, 0, 0)); const p = player(2.6, 0); // on his left, close, out of his front arc
+    const hits: string[] = []; let spun = false;
+    sim(6, () => {
+      p.pos.x = b.pos.x + Math.cos(b.yaw) * 2.6; p.pos.z = b.pos.z - Math.sin(b.yaw) * 2.6; // stay glued to his left side
+      const r = stepBoss(b, [p], DT, arena);
+      if (b.ai === 'spin') spun = true;
+      hits.push(...r.hits);
+    });
+    expect(spun).toBe(true); expect(hits).toContain('p');
+    const b2 = createBoss(v3(0, 0, 0)); const q = player(2.6, 0); const hits2: string[] = [];
+    sim(6, () => {
+      q.pos.x = b2.pos.x + Math.cos(b2.yaw) * 2.6; q.pos.z = b2.pos.z - Math.sin(b2.yaw) * 2.6;
+      q.pos.y = b2.ai === 'spinWindup' || b2.ai === 'spin' ? 0.7 : 0;   // a small hop is enough
+      hits2.push(...stepBoss(b2, [q], DT, arena).hits);
+    });
+    expect(hits2).toEqual([]);
   });
   it('swipes a player standing in front of him', () => {
     const b = createBoss(v3(0, 0, 0)); const p = player(0, 3);
@@ -109,7 +136,7 @@ describe('Old Scar', () => {
   });
   it('roars and summons two snakes on entering phase 2', () => {
     const b = createBoss(v3(0, 0, 0)); const p = player(0, 12); stepBoss(b, [p], DT, arena);
-    damageBoss(b, 20, v3(0, 0, 5));
+    damageBoss(b, 30, v3(0, 0, 5));
     let summon: string[] | undefined; sim(4, () => { const r = stepBoss(b, [p], DT, arena); if (r.summon) summon = r.summon; });
     expect(summon).toEqual(['snake', 'snake']);
   });

@@ -81,7 +81,7 @@ describe('World', () => {
     w.boss.hp = 30; a.hearts = 0; a.mode = 'down'; w.dogs.clear();
     const ev = run(w, 3, { a: NO_INPUT });
     expect(types(ev)).toContain('wipe');
-    expect(a.hearts).toBe(5); expect(a.mode).not.toBe('down'); expect(w.boss.hp).toBe(60); expect(w.boss.ai).toBe('sleep');
+    expect(a.hearts).toBe(5); expect(a.mode).not.toBe('down'); expect(w.boss.hp).toBe(90); expect(w.boss.ai).toBe('sleep');
     expect(Math.hypot(a.pos.x - w.def.checkpoints[w.checkpoint].x, a.pos.z - w.def.checkpoints[w.checkpoint].z)).toBeLessThan(3);
   });
   it('killing the boss emits bossDead once', () => {

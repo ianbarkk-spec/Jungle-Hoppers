@@ -38,7 +38,7 @@ const MODES = ['ground', 'air', 'climb', 'swing', 'swim', 'slide', 'down'];
 const ATK = ['punch1', 'punch2', 'kick', 'heavy', 'stickSwing', 'stickHeavy'];
 const KINDS = ['snake', 'spider', 'boar', 'tiger'];
 const E_AI = ['idle', 'chase', 'windup', 'strike', 'recover', 'dead'];
-const B_AI = ['sleep', 'stalk', 'swipeWindup', 'swipe', 'pounceWindup', 'pounce', 'roar', 'stunned', 'dead'];
+const B_AI = ['sleep', 'stalk', 'swipeWindup', 'swipe', 'pounceWindup', 'pounce', 'spinWindup', 'spin', 'roar', 'stunned', 'dead'];
 const EVENTS = ['glowbug', 'relic', 'weapon', 'heart', 'hurt', 'down', 'revive', 'enemyHit', 'enemyDead', 'checkpoint', 'bossPhase', 'bossAttack', 'bossDead', 'wipe', 'voice', 'bark', 'fell'];
 
 function appearance(x: unknown): boolean {
@@ -61,7 +61,7 @@ function snapshot(s: unknown): boolean {
   }
   const b = s.boss;
   if (!obj(b) || !vec(b.pos) || !vec(b.aim) || !vec(b.from) || !num(b.yaw) || !num(b.hp) || ![1, 2, 3].includes(b.phase as number) ||
-    !B_AI.includes(b.ai as string) || !num(b.t) || !num(b.cooldown) || !num(b.dur) || !num(b.roared) || !num(b.hurtT) || !(b.targetId === null || str(b.targetId, 16))) return false;
+    !B_AI.includes(b.ai as string) || !num(b.t) || !num(b.cooldown) || !num(b.dur) || !num(b.roared) || !num(b.hurtT) || !num(b.hitCd) || !num(b.campT) || !(b.targetId === null || str(b.targetId, 16))) return false;
   const c = s.collected;
   return obj(c) && boolArr(c.glowbugs) && boolArr(c.relics) && boolArr(c.hearts) && boolArr(c.weapons);
 }

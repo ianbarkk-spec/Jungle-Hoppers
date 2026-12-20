@@ -53,17 +53,17 @@ bugLine(v3(-5, 1, -12), v3(0, 1, -18), 4);
 walls(-20, -62, 12);
 ground(-12, -20, 12, -26);
 ground(-5, -28.5, 5, -34, 0, 'dirt');            // gap 2.5
-ground(-5, -37, 5, -42, 0, 'dirt');              // gap 3
-box(-4, 0, -39, 4, 2.2, -41, 'wood');            // tall log: needs a charged hop
-ground(-5, -46.5, 5, -52, 0, 'dirt');            // gap 4.5: charged hop
-ground(-12, -54.5, 12, -62);                     // gap 2.5
-box(-12, -20, -26, 12, -14, -54.5, 'dark');      // far-down pit floor (never reached: falling returns you to the checkpoint)
+ground(-5, -37, 5, -44, 0, 'dirt');              // gap 3
+box(-4, 0, -40.5, 4, 2.2, -42.5, 'wood');          // tall log: needs a charged hop
+ground(-5, -48.2, 5, -54, 0, 'dirt');            // gap 4.2: charged hop
+ground(-12, -56.5, 12, -62);                     // gap 2.5
+box(-12, -20, -26, 12, -14, -56.5, 'dark', false); // the look of a pit floor only: you fall through it and return to the checkpoint
 bugArc(v3(0, 1, -26), v3(0, 1, -28.5), 3, 1.0);
 bugArc(v3(0, 1, -34), v3(0, 1, -37), 3, 1.0);
-bugArc(v3(0, 1.2, -38), v3(0, 1.2, -42), 4, 2.6);
-bugArc(v3(0, 1, -42), v3(0, 1, -46.5), 5, 2.2);
-bugArc(v3(0, 1, -52), v3(0, 1, -54.5), 3, 1.0);
-foe('snake', 2, 0, -31); foe('snake', -2, 0, -49); foe('snake', 6, 0, -58); foe('snake', -6, 0, -59);
+bugArc(v3(0, 1.2, -39), v3(0, 1.2, -43.5), 4, 2.6);
+bugArc(v3(0, 1, -44), v3(0, 1, -48.2), 5, 2.2);
+bugArc(v3(0, 1, -54), v3(0, 1, -56.5), 3, 1.0);
+foe('snake', 2, 0, -31); foe('snake', -2, 0, -51); foe('snake', 6, 0, -59); foe('snake', -6, 0, -59);
 tree(-9, -58); tree(9, -57); prop('fern', 3, 0, -24); prop('bush', -8, 0, -23);
 
 // ---------- 3. The creek (z -62 .. -86): swim; relic 1 under a ledge
@@ -118,7 +118,6 @@ box(-20, -6, -132, 20, CLIFF, -138, 'stone');
 walls(-132, -146, 14, CLIFF);
 for (let i = 0; i < 17; i++) { box(-14, -6, -138 - i * 0.5, 14, CLIFF - 0.4 * (i + 1), -138.5 - i * 0.5, 'stone'); }
 ground(-14, -146.5, 14, -160);
-box(-14, -6, -146.5, 14, 0.2, -146.49, 'stone');
 walls(-146, -160, 14);
 // the fallen tree: a huge trunk across the whole path with a low gap under it
 box(-14, 1.05, -149, 14, 5, -157, 'wood');
@@ -152,8 +151,8 @@ water.push({ min: v3(22, -4.5, -198), max: v3(32, -0.3, -182) });
 box(21, -6, -181, 33, 0, -182, 'stone'); box(21, -6, -198, 33, 0, -199, 'stone'); box(21, -6, -199, 22, 0, -181, 'stone'); box(32, -6, -199, 33, 0, -181, 'stone');
 // override the hollow floor here: the pond is a hole, so carve by building the hollow floor in pieces instead
 // (see the floor fix-up at the bottom of the file)
-box(26, -2.6, -192, 32, -1.2, -198, 'stone');             // cave roof under water
-const RELIC3 = v3(29.5, -3.6, -195.5);
+box(26, -2.0, -192, 32, -1.0, -198, 'stone');             // cave roof under water
+const RELIC3 = v3(29.5, -3.4, -195.5);
 bugLine(v3(24, -2, -185), v3(30, -2, -189), 4); bugRing(27, 1, -179, 1.6, 5);
 // middle path and clusters
 bugLine(v3(0, 1, -163), v3(0, 1, -178), 6);

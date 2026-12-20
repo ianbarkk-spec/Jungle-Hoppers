@@ -14,7 +14,7 @@ export type WorldEvent =
   | { type: 'hurt'; playerId: string; amount: number } | { type: 'down'; playerId: string } | { type: 'revive'; playerId: string }
   | { type: 'enemyHit'; id: string } | { type: 'enemyDead'; id: string; kind: EnemyKind; pos: Vec3 }
   | { type: 'checkpoint'; index: number } | { type: 'bossPhase'; phase: number }
-  | { type: 'bossAttack'; kind: 'swipe' | 'pounce' | 'roar' | 'wake' | 'stun'; pos: Vec3 }
+  | { type: 'bossAttack'; kind: 'swipe' | 'pounce' | 'spin' | 'roar' | 'wake' | 'stun'; pos: Vec3 }
   | { type: 'bossDead' } | { type: 'wipe' } | { type: 'voice'; line: string }
   | { type: 'bark'; playerId: string } | { type: 'fell'; playerId: string };
 
@@ -232,7 +232,7 @@ export class World {
       });
     }
     if (b.ai !== this.lastBossAI) {
-      const k = b.ai === 'swipe' ? 'swipe' : b.ai === 'roar' ? 'roar' : b.ai === 'stunned' ? 'stun'
+      const k = b.ai === 'swipe' ? 'swipe' : b.ai === 'spin' ? 'spin' : b.ai === 'roar' ? 'roar' : b.ai === 'stunned' ? 'stun'
         : (this.lastBossAI === 'pounce' && b.ai === 'stalk') ? 'pounce' : (this.lastBossAI === 'sleep' && b.ai !== 'dead') ? 'wake' : null;
       if (k) {
         const e: WorldEvent = { type: 'bossAttack', kind: k, pos: { ...b.pos } };

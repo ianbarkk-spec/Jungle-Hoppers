@@ -95,3 +95,70 @@ describe('stepPlayer', () => {
     expect(p.mode).toBe('down');
   });
 });
+
+describe('grabbing and letting go', () => {
+  it('a climber turns to face the wall they grabbed', () => {
+    const t = flat();
+    t.solids.push({ min: v3(1.2, 0, -5), max: v3(3, 8, 5) });            // wall to the +X side
+    t.climbables.push({ min: v3(0.3, 0, -2), max: v3(1.2, 8.7, 2) });
+    const p = createPlayer('a', v3(0.8, 0.5, 0)); // dropped in next to the roots, facing -Z, along the wall
+    expect(Math.sin(p.yaw)).toBeCloseTo(0, 3);
+    stepPlayer(p, NO_INPUT, DT, t);
+    expect(p.mode).toBe('climb');
+    expect(Math.sin(p.yaw)).toBeCloseTo(1, 3); // now facing +X, into the wall
+  });
+  it('letting go of a vine throws you forward and up', () => {
+    const t = flat(); t.vines.push({ anchor: v3(0, 12, 0), length: 6 });
+    const p = createPlayer('a', v3(0.5, 5.2, 0)); p.vel = v3(0, 0, -5);
+    stepPlayer(p, NO_INPUT, DT, t);
+    run(p, t, 0.5, inp({ moveZ: 1 }));
+    stepPlayer(p, inp({ moveZ: 1, hop: true }), DT, t);
+    expect(p.mode).toBe('air');
+    expect(p.vel.y).toBeGreaterThanOrEqual(6);
+    expect(Math.hypot(p.vel.x, p.vel.z)).toBeGreaterThanOrEqual(8.4);
+    expect(p.vel.z).toBeLessThan(0);
+  });
+  it('hopping at the surface jumps out of the water onto a bank', () => {
+    const t: Terrain = { solids: [{ min: v3(-50, -6, -50), max: v3(50, -5, 50) }, { min: v3(-50, -5, -50), max: v3(50, 0, -3) }], water: [{ min: v3(-50, -5, -3), max: v3(50, -0.3, 50) }], climbables: [], vines: [] };
+    const p = createPlayer('a', v3(0, -1.6, -2)); p.vel = v3(0, 0, 0);
+    run(p, t, 0.5, NO_INPUT); expect(p.mode).toBe('swim');
+    stepPlayer(p, inp({ moveZ: 1, hop: true }), DT, t);
+    run(p, t, 1.5, inp({ moveZ: 1 }));
+    expect(p.mode).toBe('ground'); expect(p.pos.y).toBeCloseTo(0, 2); expect(p.pos.z).toBeLessThan(-3);
+  });
+});
+
+describe('forgiving edges', () => {
+  it('running off an edge while charging still hops, with the charge so far', () => {
+    const t: Terrain = { solids: [{ min: v3(-5, -1, -1), max: v3(5, 0, 50) }], water: [], climbables: [], vines: [] }; // ground ends at z = -1
+    const p = createPlayer('a', v3(0, 0, 0)); settle(p, t);
+    let apex = 0;
+    run(p, t, 2, inp({ moveZ: 1, hop: true }), () => { apex = Math.max(apex, p.pos.y); });
+    expect(apex).toBeGreaterThan(1.5); // it hopped rather than dropping off the edge
+  });
+  it('a swimmer can grab roots at the water line and climb out', () => {
+    const t: Terrain = {
+      solids: [{ min: v3(-50, -9, -50), max: v3(50, -8, 50) }, { min: v3(-50, -8, -50), max: v3(50, 4, -3) }],
+      water: [{ min: v3(-50, -8, -3), max: v3(50, -2, 50) }], climbables: [{ min: v3(-2, -6, -3), max: v3(2, 4.7, -2.2) }], vines: [],
+    };
+    const p = createPlayer('a', v3(0, -3.3, 2)); p.vel = v3(0, 0, 0);
+    run(p, t, 0.3, NO_INPUT); expect(p.mode).toBe('swim');
+    run(p, t, 2, inp({ moveZ: 1 }));
+    expect(p.mode).toBe('climb');
+    run(p, t, 5, inp({ moveZ: 1 }));
+    expect(p.mode).toBe('ground'); expect(p.pos.y).toBeCloseTo(4, 1);
+  });
+});
+
+describe('vaulting', () => {
+  it('climbing over the top lands on the ledge even when the stick points away from the wall', () => {
+    // wall on the +Z side; camera yaw 0 means stick-up is -Z, away from the wall
+    const t = flat();
+    t.solids.push({ min: v3(-5, 0, 1), max: v3(5, 6, 20) });
+    t.climbables.push({ min: v3(-2, 0, 0.2), max: v3(2, 6.7, 1) });
+    const p = createPlayer('a', v3(0, 0.5, 0.6));
+    let stoodOnLedge = false;
+    run(p, t, 4, inp({ moveZ: 1 }), () => { if (p.mode === 'ground' && Math.abs(p.pos.y - 6) < 0.05 && p.pos.z > 1.3) stoodOnLedge = true; });
+    expect(stoodOnLedge).toBe(true);
+  });
+});

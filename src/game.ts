@@ -2,6 +2,7 @@
 import { music } from './audio/music';
 import { sfx } from './audio/sfx';
 import { voice } from './audio/voice';
+import { OLD_SCAR } from './core/boss';
 import { MAX_HEARTS } from './core/health';
 import type { PlayerMode } from './core/player';
 import { applyLevelResult, type SaveData } from './core/save';
@@ -27,7 +28,7 @@ const HINTS: { z: number; text: string }[] = [
   { z: -108, text: 'Hop to a vine to swing. Press HOP to let go.' },
   { z: -141, text: 'Run at the fallen tree and press SLIDE.' },
   { z: -161, text: 'Press DOG to send your dog at the nearest animal.' },
-  { z: -236, text: 'He cannot see on his left. When he crouches, get out of the way!' },
+  { z: -236, text: 'He cannot see on his left. When he crouches, get away or hop!' },
 ];
 
 export class Game {
@@ -105,7 +106,7 @@ export class Game {
     const mates = [...this.world.players.values()].filter(p => p.id !== this.localId);
     this.hud.setTeam(mates.map(p => ({ name: 'Hopper ' + (this.session.roster.findIndex(r => r.id === p.id) + 1), hearts: p.hearts, down: p.mode === 'down' })));
     const b = this.world.boss;
-    this.hud.setBoss(b.ai === 'sleep' || b.ai === 'dead' ? null : b.hp / 60);
+    this.hud.setBoss(b.ai === 'sleep' || b.ai === 'dead' ? null : b.hp / OLD_SCAR.hp);
     if (!(s instanceof GuestSession && s.state === 'paused')) {
       if (me.mode === 'down') this.hud.setPrompt(mates.length ? 'You are down! A friend or your dog can help you up.' : 'You are down! Your dog is coming…');
       else if (mates.some(p => p.mode === 'down' && dist(p.pos, me.pos) < 3)) this.hud.setPrompt('Stand close and hold GRAB to help your friend up');
@@ -155,7 +156,7 @@ export class Game {
       case 'voice': voice.say(e.line); break;
       case 'wipe': this.hud.toast('Back to the checkpoint'); break;
       case 'bossAttack':
-        if (e.kind === 'roar' || e.kind === 'wake') sfx.play('roar'); else if (e.kind === 'swipe') sfx.play('growl'); else sfx.play('land');
+        if (e.kind === 'roar' || e.kind === 'wake') sfx.play('roar'); else if (e.kind === 'swipe' || e.kind === 'spin') sfx.play('growl'); else sfx.play('land');
         if (e.kind === 'stun') this.hud.toast('He hit the rock! Get him!');
         break;
       case 'bossPhase': this.hud.toast(e.phase === 2 ? 'Old Scar is angry!' : 'Old Scar is furious!'); break;

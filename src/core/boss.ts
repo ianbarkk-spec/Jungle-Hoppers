@@ -2,20 +2,20 @@ import type { EnemyKind } from './level';
 import type { PlayerState } from './player';
 import { clamp, distXZ, pointInAABB, v3, type AABB, type Vec3 } from './types';
 
-export type BossAI = 'sleep' | 'stalk' | 'swipeWindup' | 'swipe' | 'pounceWindup' | 'pounce' | 'roar' | 'stunned' | 'dead';
+export type BossAI = 'sleep' | 'stalk' | 'swipeWindup' | 'swipe' | 'pounceWindup' | 'pounce' | 'spinWindup' | 'spin' | 'roar' | 'stunned' | 'dead';
 export type BossState = {
   pos: Vec3; yaw: number; hp: number; phase: 1 | 2 | 3;
   ai: BossAI; t: number; targetId: string | null;
-  cooldown: number; aim: Vec3; from: Vec3; dur: number; roared: number; hurtT: number;
+  cooldown: number; aim: Vec3; from: Vec3; dur: number; roared: number; hurtT: number; hitCd: number; campT: number;
 };
 export const OLD_SCAR = {
-  hp: 60, swipeDamage: 1, pounceDamage: 2, pounceWindup: 1.0, blindSideBonus: 1.5, radius: 1.6,
-  phase2: 40, phase3: 20, walk: 3.5, turn: 3, swipeWindup: 0.5, swipeReach: 4.2, swipeArcDeg: 120,
+  hp: 90, swipeDamage: 1, pounceDamage: 2, pounceWindup: 1.0, blindSideBonus: 1.5, radius: 1.6,
+  phase2: 60, phase3: 30, hitEvery: 0.5, spinDamage: 1, spinReach: 4.2, spinWindup: 0.6, spinTime: 0.35, campRange: 3.8, campTime: 1.2, walk: 3.5, turn: 3, swipeWindup: 0.6, swipeReach: 4.2, swipeArcDeg: 120,
   pounceMin: 5, pounceMax: 14, pounceSpeed: 22, pounceHit: 2.6, stun: 2, roar: 1.2,
 } as const;
 
 export function createBoss(pos: Vec3): BossState {
-  return { pos: { ...pos }, yaw: 0, hp: OLD_SCAR.hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0 };
+  return { pos: { ...pos }, yaw: 0, hp: OLD_SCAR.hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0, hitCd: 0, campT: 0 };
 }
 
 /** his left is +X when he faces +Z */
@@ -25,7 +25,9 @@ function onLeft(b: BossState, p: Vec3): boolean {
 
 /** returns the damage actually dealt */
 export function damageBoss(b: BossState, amount: number, from: Vec3): number {
-  if (b.ai === 'dead' || amount <= 0) return 0;
+  // his hide only gives so often: hits that land sooner than that glance off, however many players swing
+  if (b.ai === 'dead' || amount <= 0 || b.hitCd > 0) return 0;
+  b.hitCd = b.ai === 'stunned' ? OLD_SCAR.hitEvery / 2 : OLD_SCAR.hitEvery;
   const dealt = Math.min(b.hp, onLeft(b, from) ? amount * OLD_SCAR.blindSideBonus : amount);
   b.hp -= dealt;
   b.hurtT = 0.2;
@@ -43,6 +45,7 @@ function circleHitsBox(x: number, z: number, r: number, s: AABB): boolean {
 export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena: AABB, pillars: AABB[] = []):
   { hits: string[]; damage?: number; summon?: EnemyKind[] } {
   b.hurtT = Math.max(0, b.hurtT - dt);
+  b.hitCd = Math.max(0, b.hitCd - dt);
   if (b.ai === 'dead') { b.t += dt; return { hits: [] }; }
   const inArena = players.filter(p => p.mode !== 'down' && pointInAABB(v3(p.pos.x, p.pos.y + 0.9, p.pos.z), arena));
   if (b.ai === 'sleep') {
@@ -83,8 +86,11 @@ export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena
         b.pos.x = clamp(b.pos.x, arena.min.x + OLD_SCAR.radius, arena.max.x - OLD_SCAR.radius);
         b.pos.z = clamp(b.pos.z, arena.min.z + OLD_SCAR.radius, arena.max.z - OLD_SCAR.radius);
       }
+      // someone hugging his flank where the claws cannot reach: tail whip
+      if (td < OLD_SCAR.campRange && off > 1.0) b.campT += dt; else b.campT = Math.max(0, b.campT - dt);
+      if (b.campT >= OLD_SCAR.campTime) { b.campT = 0; b.ai = 'spinWindup'; b.t = OLD_SCAR.spinWindup; return { hits: [] }; }
       if (b.cooldown <= 0) {
-        if (td < 4.5 && off < 1.0) { b.ai = 'swipeWindup'; b.t = fast ? 0.4 : OLD_SCAR.swipeWindup; }
+        if (td < 4.5 && off < 1.0) { b.ai = 'swipeWindup'; b.t = fast ? 0.5 : OLD_SCAR.swipeWindup; }
         else if (b.phase >= 2 && td >= OLD_SCAR.pounceMin) {
           b.ai = 'pounceWindup'; b.t = OLD_SCAR.pounceWindup;
           const k = Math.min(1, OLD_SCAR.pounceMax / td);
@@ -104,6 +110,22 @@ export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena
     case 'swipe': {
       b.t -= dt;
       if (b.t <= 0) { b.ai = 'stalk'; b.cooldown = fast ? 0.7 : 1.2; }
+      return { hits: [] };
+    }
+    case 'spinWindup': {
+      b.t -= dt;
+      if (b.t <= 0) {
+        b.ai = 'spin'; b.t = OLD_SCAR.spinTime;
+        // the tail sweeps low all the way round: a hop clears it
+        const hits = players.filter(p => p.mode !== 'down' && distXZ(p.pos, b.pos) <= OLD_SCAR.spinReach && p.pos.y < 0.5).map(p => p.id);
+        return { hits, damage: OLD_SCAR.spinDamage };
+      }
+      return { hits: [] };
+    }
+    case 'spin': {
+      b.t -= dt;
+      b.yaw += Math.PI * 2 / OLD_SCAR.spinTime * dt;
+      if (b.t <= 0) { b.ai = 'stalk'; b.cooldown = fast ? 0.6 : 1.0; }
       return { hits: [] };
     }
     case 'pounceWindup': {
@@ -153,7 +175,7 @@ function swipeHits(b: BossState, players: PlayerState[]): { hits: string[]; dama
   for (const p of players) {
     if (p.mode === 'down') continue;
     const dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z, d = Math.hypot(dx, dz);
-    if (d > OLD_SCAR.swipeReach || p.pos.y > 2.2) continue;   // a well-timed hop clears the swipe
+    if (d > OLD_SCAR.swipeReach || p.pos.y > 1.6) continue;   // a big hop clears the swipe
     if (d > 1 && (dx * fx + dz * fz) / d < cosHalf) continue;
     hits.push(p.id);
   }
