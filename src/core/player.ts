@@ -11,7 +11,7 @@ export type PlayerState = {
   weapon: 'fists' | 'stick'; anim: string; animTime: number; swingVine: number; checkpoint: number;
   // bookkeeping
   hopHeld: boolean; slideHeld: boolean; attackHeld: boolean; attackHoldT: number; comboT: number;
-  attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number;
+  attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number; grabbing: boolean; dogHeld: boolean;
 };
 
 export const TUNING = {
@@ -28,7 +28,7 @@ export function createPlayer(id: string, spawn: Vec3): PlayerState {
     id, pos: { ...spawn }, vel: v3(0, 0, 0), yaw: Math.PI, mode: 'air', hopCharge: 0, hearts: 5, invuln: 0, attack: null,
     weapon: 'fists', anim: 'idle', animTime: 0, swingVine: -1, checkpoint: 0,
     hopHeld: false, slideHeld: false, attackHeld: false, attackHoldT: 0, comboT: 0, attackQueued: false, attackComboNext: 0,
-    charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0,
+    charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0, grabbing: false, dogHeld: false,
   };
 }
 
@@ -77,7 +77,7 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
   const hopPressed = input.hop && !p.hopHeld;
   const hopReleased = !input.hop && p.hopHeld;
   const slidePressed = input.slide && !p.slideHeld;
-  p.hopHeld = input.hop; p.slideHeld = input.slide;
+  p.hopHeld = input.hop; p.slideHeld = input.slide; p.grabbing = input.grab;
   p.invuln = Math.max(0, p.invuln - dt);
   p.landT = Math.max(0, p.landT - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
