@@ -155,6 +155,23 @@ describe('sessions', () => {
     s.host.setPaused(false); s.tick(0.2);
     expect(s.guests[0].state).toBe('playing');
   });
+  it('a guest that goes silent for 10 s is dropped, and told so if it comes back', () => {
+    const s = setup(2); s.tick(0.3);
+    const quiet = s.guests[0], gid = quiet.id!;
+    for (let k = 0; k < 60 * 9; k++) { s.host.tick(DT, NO_INPUT); s.guests[1].tick(DT, NO_INPUT); }
+    expect(s.world.players.has(gid)).toBe(true);
+    for (let k = 0; k < 60 * 2; k++) { s.host.tick(DT, NO_INPUT); s.guests[1].tick(DT, NO_INPUT); }
+    expect(s.world.players.has(gid)).toBe(false);
+    expect(s.guests[1].state).toBe('playing'); expect(s.host.roster.length).toBe(2);
+    s.tick(0.3); // the quiet one wakes up and talks again
+    expect(quiet.state).toBe('ended');
+  });
+  it('a paused host does not drop anyone', () => {
+    const s = setup(1); s.tick(0.3);
+    s.host.setPaused(true);
+    for (let k = 0; k < 60 * 15; k++) s.host.tick(DT, NO_INPUT);
+    expect(s.world.players.size).toBe(2);
+  });
   it('garbage from a peer is ignored', () => {
     const s = setup(1); s.tick(0.3);
     const t = s.net.rawGuest('g0');

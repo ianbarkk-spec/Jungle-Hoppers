@@ -63,6 +63,9 @@ export class TouchControls {
 
     const on = (type: string, fn: (ts: TouchLike[]) => void) => {
       const h = (e: Event) => {
+        // touches on menus, the pause button and text boxes belong to the browser: preventing them would stop the tap from clicking
+        const tgt = e.target as Element | null;
+        if (tgt && !this.layer.contains(tgt) && tgt.closest?.('[data-ui]')) return;
         if (e.cancelable) e.preventDefault();
         fn(Array.from((e as unknown as { changedTouches: ArrayLike<TouchLike> }).changedTouches ?? []));
       };

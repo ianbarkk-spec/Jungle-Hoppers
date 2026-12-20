@@ -124,7 +124,7 @@ async function boot() {
       },
       onEnded: () => {
         controls.setVisible(false); game = null; closeSession();
-        closeOverlay = showMessage(ui, 'The game ended', 'The host left, so the room closed. Your glow-bugs and relics are saved.', [{ label: 'Main Menu', go: () => { closeOverlay = null; toMenu(); } }]);
+        closeOverlay = showMessage(ui, 'The game ended', 'The room closed, or this device lost touch with it. Your glow-bugs and relics are saved. If the room is still open you can join again with the same code.', [{ label: 'Main Menu', go: () => { closeOverlay = null; toMenu(); } }]);
       },
     });
     controls.setVisible(true);
@@ -233,6 +233,9 @@ async function boot() {
       if (game && session instanceof HostSession && !pausedByMenu) openPause();
     } else { lastFrame = performance.now(); audio.resume(); loop.start(); }
   });
+
+  // closing the page: tell the room straight away rather than leaving a ghost behind
+  window.addEventListener('pagehide', (e) => { if (!(e as PageTransitionEvent).persisted) { game?.quit(); closeSession(); } });
 
   if (DEBUG) {
     (window as unknown as { __jh: unknown }).__jh = {

@@ -88,3 +88,21 @@ describe('TouchControls', () => {
     expect(pad).toContain('safe-area-inset');
   });
 });
+
+describe('touches on menus and the pause button', () => {
+  it('are left alone so the tap still clicks, and never move the camera', () => {
+    const b = document.createElement('button'); b.dataset.ui = '1'; root.appendChild(b);
+    const e = new Event('touchstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(e, 'changedTouches', { value: [{ identifier: 9, clientX: 700, clientY: 100, target: b }] });
+    b.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    fire(root, 'touchmove', [{ identifier: 9, clientX: 600, clientY: 100, target: b }]);
+    expect(tc.read().camYaw).toBe(0);
+  });
+  it('game touches are default-prevented so the page never scrolls or zooms', () => {
+    const e = new Event('touchstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(e, 'changedTouches', { value: [{ identifier: 3, clientX: 700, clientY: 100, target: root }] });
+    root.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
+});

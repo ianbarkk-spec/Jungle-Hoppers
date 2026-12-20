@@ -14,6 +14,7 @@ export const levelById = (_id: number): LevelDef => level01;
 const PLAYER_HZ = 15, WORLD_HZ = 10;
 const SILENCE_PAUSE = 3, SILENCE_END = 60;
 const MAX_GUEST_HIT = 4;
+const GUEST_TIMEOUT = 10; // seconds of silence before the host lets a guest go
 
 function toNet(p: PlayerState, d: DogState | undefined): PlayerNet {
   const r = (x: number) => Math.round(x * 1000) / 1000;
@@ -45,6 +46,7 @@ export class HostSession {
   bugs = 0;
   onRoster: (r: Roster) => void = () => {};
   private peers = new Map<string, string>(); // transport peer -> player id
+  private quiet = new Map<string, number>(); // transport peer -> seconds since we last heard from them
   private next = 1;
   private tP = 0; private tW = 0; private tPause = 0;
   private queued: WorldEvent[] = [];
@@ -62,7 +64,7 @@ export class HostSession {
   private leave(peer: string) {
     const pid = this.peers.get(peer);
     if (!pid) return;
-    this.peers.delete(peer);
+    this.peers.delete(peer); this.quiet.delete(peer);
     this.world.removePlayer(pid);
     this.roster = this.roster.filter(r => r.id !== pid);
     this.send(null, { t: 'roster', roster: this.roster });
@@ -78,7 +80,7 @@ export class HostSession {
       if (m.proto !== PROTO) return this.send(from, { t: 'refuse', reason: 'version' });
       if (this.roster.length >= MAX_PLAYERS) return this.send(from, { t: 'refuse', reason: 'full' });
       const id = 'p' + this.next++;
-      this.peers.set(from, id);
+      this.peers.set(from, id); this.quiet.set(from, 0);
       this.world.addPlayer(id);
       this.roster = [...this.roster, { id, name: m.name.slice(0, 24) || 'Hopper', appearance: m.appearance }];
       this.send(from, { t: 'welcome', yourId: id, level: this.level, snapshot: this.world.snapshot(), roster: this.roster, started: this.started });
@@ -87,7 +89,8 @@ export class HostSession {
       this.onRoster(this.roster);
       return;
     }
-    if (!pid) return;
+    if (!pid) { this.send(from, { t: 'bye' }); return; } // someone we already let go: tell them, so they can join again
+    this.quiet.set(from, 0);
     switch (m.t) {
       case 'player':
         if (m.state.id !== pid) return;
@@ -112,6 +115,9 @@ export class HostSession {
       this.tPause += dt;
       if (this.tPause >= 1) { this.tPause = 0; this.send(null, { t: 'pause', on: true }); } // heartbeat so guests know we are still here
       return [];
+    }
+    for (const [peer, q] of this.quiet) {
+      if (q + dt >= GUEST_TIMEOUT) { this.send(peer, { t: 'bye' }); this.leave(peer); } else this.quiet.set(peer, q + dt);
     }
     const ev = this.started ? this.world.step(dt, new Map([[this.id, input]])) : [];
     if (this.queued.length) { ev.push(...this.queued); this.queued = []; }
