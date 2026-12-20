@@ -30,6 +30,12 @@ and put in the App Store later.
 - Player-versus-player modes.
 - Accounts, cloud saves, leaderboards.
 
+## Audience
+
+Builder's call, not confirmed: players may include children of about 7 and up
+alongside adults. Scary means spooky and tense, never gory, and medium
+difficulty is tuned so a 7-year-old with a helper can finish a level.
+
 ## Anti-goals
 
 - Real Nazi symbols, slogans or salutes (see Villain).
@@ -149,10 +155,10 @@ and put in the App Store later.
 - If the host's device is interrupted, the game pauses for everyone for up to
   60 seconds and resumes if the host returns; otherwise the session ends and
   progress up to the last checkpoint is kept in each save.
-- OPEN: whether friends must be able to play from different places over
-  mobile data. Same-room Wi-Fi works with the free broker alone. Play from
-  anywhere also needs a relay (TURN) service, which is an account and possibly
-  a small cost. To be answered by the owner.
+- Decided by the owner: friends play in the same room on the same Wi-Fi.
+  The free broker alone is enough; no relay (TURN) service is set up. Devices
+  still need internet access to reach the broker when joining. Play from
+  different places is not supported for now.
 
 ### The dog
 
