@@ -11,7 +11,7 @@ export type PlayerState = {
   weapon: 'fists' | 'stick'; anim: string; animTime: number; swingVine: number; checkpoint: number;
   // bookkeeping
   hopHeld: boolean; slideHeld: boolean; attackHeld: boolean; attackHoldT: number; comboT: number;
-  charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number;
+  attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number;
 };
 
 export const TUNING = {
@@ -27,7 +27,7 @@ export function createPlayer(id: string, spawn: Vec3): PlayerState {
   return {
     id, pos: { ...spawn }, vel: v3(0, 0, 0), yaw: Math.PI, mode: 'air', hopCharge: 0, hearts: 5, invuln: 0, attack: null,
     weapon: 'fists', anim: 'idle', animTime: 0, swingVine: -1, checkpoint: 0,
-    hopHeld: false, slideHeld: false, attackHeld: false, attackHoldT: 0, comboT: 0,
+    hopHeld: false, slideHeld: false, attackHeld: false, attackHoldT: 0, comboT: 0, attackQueued: false, attackComboNext: 0,
     charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0,
   };
 }
