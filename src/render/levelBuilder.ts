@@ -71,7 +71,9 @@ export function buildLevel(def: LevelDef): THREE.Group {
     m.renderOrder = 2; m.userData.water = true;
     g.add(m);
   }
-  for (const pr of def.props) g.add(buildProp(pr.kind, pr.pos.x, pr.pos.y, pr.pos.z, pr.scale ?? 1, pr.yaw ?? 0));
+  const props: THREE.Group[] = [];
+  for (const pr of def.props) { const o = buildProp(pr.kind, pr.pos.x, pr.pos.y, pr.pos.z, pr.scale ?? 1, pr.yaw ?? 0); props.push(o); g.add(o); }
+  g.userData.props = props; // small decorations, hidden by the view when far away
   return g;
 }
 

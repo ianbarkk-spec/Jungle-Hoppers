@@ -46,6 +46,8 @@ export class View {
   private camPos = new THREE.Vector3();
   private camReady = false;
   private solids: { min: Vec3; max: Vec3 }[];
+  private props: THREE.Group[] = [];
+  private focus = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement, def: LevelDef, anim: AnimFile) {
     this.def = def; this.animFile = anim;
@@ -54,7 +56,7 @@ export class View {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = BRIGHT_FOG.clone();
-    this.scene.fog = new THREE.Fog(BRIGHT_FOG.getHex(), 30, 120);
+    this.scene.fog = new THREE.Fog(BRIGHT_FOG.getHex(), 28, 95);
     this.hemi = new THREE.HemisphereLight(0xdff5e1, 0x3a4a2a, 1.25);
     this.sun = new THREE.DirectionalLight(0xfff1d0, 1.9);
     this.sun.castShadow = true;
@@ -63,7 +65,9 @@ export class View {
     this.sun.shadow.bias = -0.0015;
     this.torch = new THREE.PointLight(0xffc98a, 0, 16, 1.6);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.torch);
-    this.scene.add(buildLevel(def));
+    const levelGroup = buildLevel(def);
+    this.props = levelGroup.userData.props as THREE.Group[];
+    this.scene.add(levelGroup);
     this.solids = def.blocks.filter(b => b.solid !== false);
 
     // glow-bugs
@@ -191,6 +195,11 @@ export class View {
   sync(world: World, localId: string, camYaw: number, camPitch: number, dt: number): void {
     this.time += dt;
     const me = world.players.get(localId);
+    if (me) this.focus.set(me.pos.x, me.pos.y, me.pos.z);
+    // nothing past the fog needs drawing: hide far animals and decorations (far fewer draw calls on a phone)
+    const cull = (this.scene.fog as THREE.Fog).far + 6, cull2 = cull * cull;
+    const near = (x: number, z: number) => (x - this.focus.x) ** 2 + (z - this.focus.z) ** 2 < cull2;
+    for (const pr of this.props) pr.visible = near(pr.position.x, pr.position.z);
 
     for (const p of world.players.values()) this.syncPlayer(p, dt, p.id === localId);
     for (const [id, pv] of this.players) if (!world.players.has(id)) { pv.rig.root.removeFromParent(); this.players.delete(id); }
@@ -230,6 +239,7 @@ export class View {
       ev.c.pose(this.enemyGait(e), ev.t);
       const s = e.hurtT > 0 ? 1.18 : 1;
       r.scale.setScalar(s);
+      r.visible = near(e.pos.x, e.pos.z);
     }
     for (const [id, ev] of this.enemies) if (!alive.has(id)) { ev.c.root.removeFromParent(); this.enemies.delete(id); }
 
@@ -245,6 +255,7 @@ export class View {
       : b.ai === 'swipe' || b.ai === 'spin' ? 'swipe' : b.ai === 'pounce' ? 'pounce' : b.ai === 'roar' ? 'roar' : b.ai === 'stunned' ? 'stun' : 'dead';
     this.boss.pose(bg, bg === 'walk' || bg === 'crouch' || bg === 'roar' || bg === 'stun' ? this.time : this.bossT);
     br.scale.setScalar(2.4 * (b.hurtT > 0 ? 1.05 : 1));
+    br.visible = near(b.pos.x, b.pos.z);
 
     // pickups
     const m4 = new THREE.Matrix4();
@@ -254,7 +265,7 @@ export class View {
       this.bugs.setMatrixAt(i, m4);
     });
     this.bugs.instanceMatrix.needsUpdate = true;
-    this.relics.forEach((g, i) => { g.visible = !world.collected.relics[i]; g.rotation.y = this.time * 1.5; g.position.y = this.def.relics[i].y + Math.sin(this.time * 2) * 0.1; });
+    this.relics.forEach((g, i) => { g.visible = !world.collected.relics[i] && near(this.def.relics[i].x, this.def.relics[i].z); g.rotation.y = this.time * 1.5; g.position.y = this.def.relics[i].y + Math.sin(this.time * 2) * 0.1; });
     this.hearts.forEach((g, i) => { g.visible = !world.collected.hearts[i]; g.rotation.y = this.time * 2; });
     this.weapons.forEach((g, i) => { g.visible = !world.collected.weapons[i]; g.rotation.y = this.time * 1.2; });
     this.flags.forEach((f, i) => { f.material = world.checkpoint >= i + 1 ? mat(0x4fe36a, true) : mat(0x7a2a2a); });
@@ -321,7 +332,7 @@ export class View {
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(BRIGHT_FOG).lerp(DARK_FOG, k);
     (this.scene.background as THREE.Color).copy(fog.color);
-    fog.near = 30 + (5 - 30) * k; fog.far = 120 + (30 - 120) * k;
+    fog.near = 28 + (5 - 28) * k; fog.far = 95 + (30 - 95) * k;
     this.hemi.intensity = 1.25 + (0.16 - 1.25) * k;
     this.sun.intensity = 1.9 + (0.05 - 1.9) * k;
     this.torch.intensity = k * 28;
