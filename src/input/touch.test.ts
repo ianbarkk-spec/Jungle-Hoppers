@@ -21,7 +21,7 @@ const btn = (name: string) => root.querySelector(`[data-btn="${name}"]`)!;
 
 describe('TouchControls', () => {
   it('has the five buttons, each at least 64 px', () => {
-    for (const n of ['hop', 'attack', 'slide', 'grab', 'dog']) {
+    for (const n of ['hop', 'attack', 'slide', 'grab', 'dog', 'fire']) {
       const b = btn(n) as HTMLElement;
       expect(b).toBeTruthy();
       expect(parseInt(b.style.width)).toBeGreaterThanOrEqual(64);
@@ -104,5 +104,21 @@ describe('touches on menus and the pause button', () => {
     Object.defineProperty(e, 'changedTouches', { value: [{ identifier: 3, clientX: 700, clientY: 100, target: root }] });
     root.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
+  });
+});
+
+describe('FIRE button', () => {
+  it('shoots while held, and dragging the same finger turns the aim', () => {
+    const f = btn('fire') as HTMLElement;
+    expect(parseInt(f.style.width)).toBeGreaterThanOrEqual(80);
+    fire(f, 'touchstart', [{ identifier: 4, clientX: 600, clientY: 330, target: f }]);
+    expect(tc.read().fire).toBe(true);
+    fire(root, 'touchmove', [{ identifier: 4, clientX: 500, clientY: 330, target: f }]);
+    expect(tc.read().camYaw).toBeCloseTo(100 * 0.005, 5);
+    expect(tc.read().fire).toBe(true);
+    fire(root, 'touchend', [{ identifier: 4, clientX: 500, clientY: 330, target: f }]);
+    expect(tc.read().fire).toBe(false);
+    fire(root, 'touchmove', [{ identifier: 4, clientX: 300, clientY: 330, target: f }]);
+    expect(tc.read().camYaw).toBeCloseTo(0.5, 5);
   });
 });

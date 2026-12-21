@@ -14,7 +14,8 @@ const BRIGHT_FOG = new THREE.Color(0xbfeeea), DARK_FOG = new THREE.Color(0x060a1
 const UNIT = new THREE.BoxGeometry(1, 1, 1);
 const lerpAngle = (a: number, b: number, k: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
-type PlayerView = { rig: HumanRig; anim: Animator; appearance: Appearance; trophies: number; seen: boolean; lastY: number; vy: number; mode: string; squash: number; stretch: number };
+type PlayerView = { rig: HumanRig; anim: Animator; appearance: Appearance; trophies: number; seen: boolean; lastY: number; vy: number; mode: string; squash: number; stretch: number; aim: number; shots: number };
+type Tracer = { pos: THREE.Vector3; vel: THREE.Vector3; life: number };
 type EnemyView = { c: Creature; kind: string; t: number; lastAI: string };
 type Particle = { m: THREE.Mesh; v: THREE.Vector3; life: number; spin: THREE.Vector3 };
 
@@ -40,6 +41,8 @@ export class View {
   private flags: THREE.Mesh[] = [];
   private vines: THREE.Mesh[] = [];
   private gateMeshes: THREE.Group[] = [];
+  private pellets: THREE.InstancedMesh;
+  private tracers: Tracer[] = [];   // pellets fired by teammates, drawn for show only
   private particles: Particle[] = [];
   private dark = 0;
   private shake = 0;
@@ -92,7 +95,13 @@ export class View {
     }
     for (const w of def.weaponPickups) {
       const g = new THREE.Group(); g.position.set(w.pos.x, w.pos.y, w.pos.z);
+      if (w.weapon === 'blaster') {
+        // a supply crate stamped with the claw, and a blaster floating above it
+        g.add(ball(1.0, 0.7, 0.8, 0x8a5c34, 0, -0.25, 0, { line: true }), ball(0.5, 0.5, 0.05, 0xb3261e, 0, -0.25, 0.4));
+        const b = tube(0.05, 0.06, 0.9, 0xb9834f, 0, 0.55, 0); b.rotation.z = Math.PI / 2; g.add(b, ball(0.3, 0.14, 0.09, 0x6b4423, 0.4, 0.5, 0), ball(0.9, 0.06, 0.9, 0xfff2a8, 0, 0.1, 0, { glow: true }));
+      } else {
       const s = tube(0.035, 0.045, 1.15, 0x8a5c34, 0, 0.2, 0); s.rotation.z = 0.5; g.add(s, ball(0.7, 0.06, 0.7, 0xfff2a8, 0, -0.45, 0, { glow: true }));
+      }
       this.scene.add(g); this.weapons.push(g);
     }
     def.checkpoints.forEach((c, i) => {
@@ -107,6 +116,9 @@ export class View {
       const tip = ball(4.5, 0.45 / v.length, 4.5, 0x6cc85a, 0, -0.5, 0); m.add(tip);
       this.scene.add(m); this.vines.push(m);
     }
+    this.pellets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }), 160);
+    this.pellets.frustumCulled = false; this.pellets.count = 0;
+    this.scene.add(this.pellets);
     // tiger traps: a wall of sharpened stakes with the regime's claw banner
     for (const gt of def.gates) {
       const g = new THREE.Group();
@@ -152,7 +164,7 @@ export class View {
     if (!pv) {
       const ap = this.appearances.get(p.id) ?? { a: { skin: 0, hair: 0, hairColor: 0, coat: this.players.size % 6, body: 1 }, trophies: 0 };
       const rig = buildHuman(ap.a, ap.trophies);
-      pv = { rig, anim: new Animator(this.animFile, rig.bones), appearance: ap.a, trophies: ap.trophies, seen: false, lastY: p.pos.y, vy: 0, mode: p.mode, squash: 0, stretch: 1 };
+      pv = { rig, anim: new Animator(this.animFile, rig.bones), appearance: ap.a, trophies: ap.trophies, seen: false, lastY: p.pos.y, vy: 0, mode: p.mode, squash: 0, stretch: 1, aim: 0, shots: p.shotsFired };
       this.scene.add(rig.root);
       this.players.set(p.id, pv);
     }
@@ -166,7 +178,16 @@ export class View {
     r.position.x += (p.pos.x - r.position.x) * k; r.position.y += (p.pos.y - r.position.y) * k; r.position.z += (p.pos.z - r.position.z) * k;
     r.rotation.y = pv.seen ? lerpAngle(r.rotation.y, p.yaw, 1 - Math.exp(-dt * 16)) : p.yaw;
     pv.seen = true;
-    pv.rig.setStick(p.weapon === 'stick');
+    const aiming = p.hasBlaster && p.aimT > 0 && !p.attack && (p.mode === 'ground' || p.mode === 'air');
+    pv.aim += ((aiming ? 1 : 0) - pv.aim) * Math.min(1, dt * 16);
+    pv.rig.setBlaster(p.hasBlaster && pv.aim > 0.05);
+    pv.rig.setStick(p.weapon === 'stick' && pv.aim <= 0.05);
+    if (!local && p.shotsFired > pv.shots) {
+      // a teammate fired: show a pellet leaving their blaster
+      const d = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+      this.tracers.push({ pos: new THREE.Vector3(p.pos.x, p.pos.y + 1.3, p.pos.z).addScaledVector(d, 0.7), vel: d.multiplyScalar(55), life: 0.5 });
+    }
+    pv.shots = p.shotsFired;
     // which clip, and where in it
     let clip = p.anim, time = p.animTime;
     if (p.attack) { clip = p.attack.kind; time = p.attack.t / ATTACKS[p.attack.kind].duration * pv.anim.duration(clip); }
@@ -177,6 +198,7 @@ export class View {
     else if (clip === 'slide') { clip = 'idle'; time = 0; }
     else if (clip === 'run') time *= 1.15;
     pv.anim.pose(clip, time, dt);
+    pv.rig.aimArms(pv.aim);
     const hips = pv.rig.hips;
     let tilt = 0, hipY = HIP_HEIGHT * (1 + pv.anim.rootY);
     if (p.mode === 'slide') { tilt = -1.3; hipY = 0.3; }
@@ -204,9 +226,29 @@ export class View {
     switch (e.ai) {
       case 'chase': return e.kind === 'tiger' ? 'run' : 'walk';
       case 'windup': return 'crouch';
+      case 'aim': return 'crouch';
       case 'strike': return e.kind === 'boar' ? 'run' : 'strike';
       default: return e.returning ? 'walk' : 'idle';
     }
+  }
+
+  /** a tiger trooper: the human skeleton and motion capture, dressed as one of the Tyrant's soldiers */
+  private buildSoldier(): Creature {
+    const rig = buildHuman({ skin: 0, hair: 1, hairColor: 0, coat: 0, body: 1 }, 0, true);
+    const anim = new Animator(this.animFile, rig.bones);
+    rig.setBlaster(true);
+    let aim = 0, last = 0;
+    return {
+      root: rig.root, eyes: [],
+      pose: (gait, t) => {
+        const dt = Math.min(0.05, Math.max(0.001, t - last)); last = t;
+        const aiming = gait === 'crouch';
+        anim.pose(gait === 'walk' || gait === 'run' ? 'run' : gait === 'strike' ? 'punch1' : 'idle', gait === 'strike' ? (t * 1.2) % 0.6 : t, dt);
+        aim += ((aiming ? 1 : 0.35) - aim) * Math.min(1, dt * 12);   // carried low on the move, raised to aim
+        rig.aimArms(aim);
+        rig.hips.position.y = HIP_HEIGHT * (1 + anim.rootY);
+      },
+    };
   }
 
   private burst(pos: Vec3, color: number, n: number, size = 0.22, speed = 5) {
@@ -220,7 +262,9 @@ export class View {
 
   onEvent(e: WorldEvent): void {
     switch (e.type) {
-      case 'enemyDead': this.burst(e.pos, e.kind === 'snake' ? 0x2f6b2a : e.kind === 'spider' ? 0x231d2b : e.kind === 'boar' ? 0x4a3528 : 0xe6801f, 12); break;
+      case 'enemyDead': this.burst(e.pos, e.kind === 'snake' ? 0x2f6b2a : e.kind === 'spider' ? 0x231d2b : e.kind === 'boar' ? 0x4a3528 : e.kind === 'soldier' ? 0x6f7a5c : 0xe6801f, 12); break;
+      case 'shot': this.burst({ x: e.pos.x, y: e.pos.y - 0.4, z: e.pos.z }, e.team === 'enemy' ? 0xffb36b : 0xfff2c4, 2, 0.07, 1.6); break;
+      case 'shotEnd': this.burst({ x: e.pos.x, y: e.pos.y - 0.4, z: e.pos.z }, 0xb9834f, 3, 0.07, 3); break;
       case 'glowbug': { const p = this.def.glowbugs[e.index]; if (p) this.burst(p, 0xdcff5e, 3, 0.08, 2.5); break; }
       case 'relic': { const p = this.def.relics[e.index]; if (p) this.burst(p, 0xffc93c, 14, 0.14, 4); break; }
       case 'heart': { const p = this.def.heartPickups[e.index]; if (p) this.burst(p, 0xff3b4e, 8, 0.1, 3); break; }
@@ -264,7 +308,7 @@ export class View {
       alive.add(e.id);
       let ev = this.enemies.get(e.id);
       if (!ev) {
-        const c = e.kind === 'snake' ? buildSnake() : e.kind === 'spider' ? buildSpider() : e.kind === 'boar' ? buildBoar() : buildTiger(1);
+        const c = e.kind === 'snake' ? buildSnake() : e.kind === 'spider' ? buildSpider() : e.kind === 'boar' ? buildBoar() : e.kind === 'soldier' ? this.buildSoldier() : buildTiger(1);
         for (const eye of c.eyes) { eye.material = (eye.material as THREE.Material).clone(); (eye.material as THREE.MeshBasicMaterial).fog = false; }
         c.root.traverse(o => { o.castShadow = false; });   // small animals skip the shadow pass: it halves their cost
         c.root.position.set(e.pos.x, e.pos.y, e.pos.z); c.root.rotation.y = e.yaw;
@@ -324,6 +368,23 @@ export class View {
       m.scale.y = v.length;
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(v.anchor.x - ex, v.anchor.y - ey, v.anchor.z - ez).normalize());
     });
+
+    // pellets: real ones from the world, plus teammates' for show
+    let pc = 0;
+    const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), pp = new THREE.Vector3(), ps = new THREE.Vector3(), fwd = new THREE.Vector3(0, 0, 1), pd = new THREE.Vector3(), col = new THREE.Color();
+    const put = (x: number, y: number, z: number, vx: number, vy: number, vz: number, enemy: boolean) => {
+      if (pc >= 160) return;
+      pd.set(vx, vy, vz).normalize(); pq.setFromUnitVectors(fwd, pd);
+      const r = enemy ? 0.2 : 0.13;
+      this.pellets.setMatrixAt(pc, pm.compose(pp.set(x, y, z), pq, ps.set(r, r, enemy ? 0.5 : 0.9)));
+      this.pellets.setColorAt(pc, col.setHex(enemy ? 0xff8a3c : 0xffe6a8)); pc++;
+    };
+    for (const sh of world.shots) put(sh.pos.x, sh.pos.y, sh.pos.z, sh.vel.x, sh.vel.y, sh.vel.z, sh.team === 'enemy');
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      const tr = this.tracers[i]; tr.life -= dt; tr.pos.addScaledVector(tr.vel, dt);
+      if (tr.life <= 0) this.tracers.splice(i, 1); else put(tr.pos.x, tr.pos.y, tr.pos.z, tr.vel.x, tr.vel.y, tr.vel.z, false);
+    }
+    this.pellets.count = pc; this.pellets.instanceMatrix.needsUpdate = true; if (this.pellets.instanceColor) this.pellets.instanceColor.needsUpdate = true;
 
     // particles
     for (let i = this.particles.length - 1; i >= 0; i--) {

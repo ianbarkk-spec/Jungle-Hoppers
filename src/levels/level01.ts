@@ -132,7 +132,7 @@ walls(-146, -160, 14);
 box(-14, 1.05, -149, 14, 5, -157, 'wood');
 box(-14, 0, -149, -3, 1.05, -157, 'wood'); box(3, 0, -149, 14, 1.05, -157, 'wood');
 bugLine(v3(0, 0.5, -149.5), v3(0, 0.5, -156.5), 6);
-foe('snake', -6, 0, -147.5); foe('spider', 6, CLIFF, -135);
+foe('snake', -6, 0, -147.5); foe('soldier', 6, CLIFF, -135); foe('soldier', -6, CLIFF, -136);
 prop('bones', 2, 0, -158.5); prop('fern', -5, 0, -148);
 const STICK = v3(0, 0.6, -158.6);
 
@@ -213,19 +213,19 @@ trap(16, -19.4, -4, 0, [
 ]);
 trap(14, -111.2, -98, CLIFF, [
   [['spider', -6, -104], ['spider', 6, -105]],
-  [['spider', -8, -107], ['spider', 8, -107], ['boar', 0, -109]],
+  [['soldier', -7, -108], ['soldier', 7, -108], ['spider', 0, -106]],
 ]);
 trap(HX, -216, -168, 0, [
   [['boar', -10, -190], ['boar', 10, -196], ['snake', 0, -200]],
-  [['spider', -12, -186], ['spider', 12, -188], ['spider', 0, -206], ['boar', -6, -204]],
-  [['tiger', 0, -208], ['snake', -9, -198], ['snake', 9, -198]],
+  [['soldier', -12, -196], ['soldier', 12, -198], ['soldier', 0, -208], ['boar', -6, -204]],
+  [['tiger', 0, -208], ['soldier', -11, -204], ['soldier', 11, -204]],
 ]);
 gates.push({
   box: { min: v3(-3, 0, -233.6), max: v3(3, 4.5, -233) },
   zone: { min: v3(-HX, -1, -232), max: v3(HX, 8, -217) },
   waves: [
-    [{ kind: 'tiger', pos: v3(-7, 0, -226) }, { kind: 'tiger', pos: v3(7, 0, -226) }],
-    [{ kind: 'tiger', pos: v3(0, 0, -229) }, { kind: 'spider', pos: v3(-10, 0, -224) }, { kind: 'spider', pos: v3(10, 0, -224) }, { kind: 'boar', pos: v3(0, 0, -221) }],
+    [{ kind: 'soldier', pos: v3(-9, 0, -228) }, { kind: 'soldier', pos: v3(9, 0, -228) }, { kind: 'tiger', pos: v3(0, 0, -227) }],
+    [{ kind: 'tiger', pos: v3(0, 0, -229) }, { kind: 'soldier', pos: v3(-12, 0, -226) }, { kind: 'soldier', pos: v3(12, 0, -226) }, { kind: 'soldier', pos: v3(0, 0, -222) }],
   ],
 });
 
@@ -235,7 +235,7 @@ export const level01: LevelDef = {
   checkpoints: [v3(0, 0, 6), v3(0, 0, -58), v3(0, 0, -90), v3(0, CLIFF, -106), v3(0, CLIFF, -135), v3(0, 0, -163), v3(0, 0, -237)],
   glowbugs,
   relics: [v3(11.5, -2.6, -73.5), RELIC2, RELIC3],
-  weaponPickups: [{ pos: STICK, weapon: 'stick' }],
+  weaponPickups: [{ pos: STICK, weapon: 'stick' }, { pos: v3(0, 0.6, -23), weapon: 'blaster' }],
   heartPickups: [v3(-8, 0.8, -90), v3(18, 0.8, -208), v3(0, 0.8, -238.5)],
   enemies,
   bossArena: { min: v3(-AX, -1, AZ1), max: v3(AX, 20, AZ0 - 1.5) },
@@ -252,7 +252,7 @@ export const level01: LevelDef = {
   hints: [
     { z: 11, text: 'Drag on the left to move. Drag on the right to look around.' },
     { z: 2, text: 'Tap HIT to punch. Tap it three times for a kick.' },
-    { z: -21, text: 'Tap HOP to hop. Hold it longer to hop higher.' },
+    { z: -24.5, text: 'Tap HOP to hop. Hold it longer to hop higher.' },
     { z: -60, text: 'In water: HOP swims up, SLIDE dives down.' },
     { z: -87, text: 'Hop onto the roots to climb. Push up to go higher.' },
     { z: -112, text: 'Hop to a vine to swing. Press HOP to let go.' },
@@ -265,7 +265,7 @@ export const level01: LevelDef = {
       'The storm took the plane down somewhere over the green. When Hopper woke, there was only jungle, a furry coat, and one good dog.',
       'This jungle has a ruler. They call him CLAWDOLF, the Tiger Tyrant. His striped soldiers march under the mark of the claw, and every animal bows or runs.',
       'There are twenty-two lands between here and the Tyrant’s hall. Each one is held by a giant tiger who answers to him.',
-      'The first is the Jungle Edge. Its keeper is a one-eyed brute the monkeys call Old Scar. Stay close, girl.',
+      'The first is the Jungle Edge. Its keeper is a one-eyed brute the monkeys call Old Scar, and his patrols carry wooden blasters. Stay close, girl.',
     ],
     outro: [
       'Old Scar is down. On his collar: a brass tag stamped with a claw, and words scratched in tiger-script.',

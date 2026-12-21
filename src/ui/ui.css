@@ -48,3 +48,8 @@
 .story-box { width:min(760px,92vw); margin-bottom:10px; display:flex; flex-direction:column; gap:10px; }
 .story-text { margin:0; font-size:clamp(16px,4.6vh,22px); line-height:1.4; font-weight:600; text-shadow:0 2px 4px #000; min-height:3.2em; }
 .story-row { display:flex; align-items:center; justify-content:space-between; gap:12px; } .story-count { opacity:.7; font-size:13px; }
+
+.cross { position:absolute; left:50%; top:44%; width:30px; height:30px; margin:-15px 0 0 -15px; border:3px solid rgba(255,255,255,.75); border-radius:50%; box-shadow:0 0 4px rgba(0,0,0,.7); }
+.cross::after { content:''; position:absolute; left:50%; top:50%; width:5px; height:5px; margin:-2.5px 0 0 -2.5px; border-radius:50%; background:#fff; }
+.cross.locked { border-color:#ff4a3a; transform:scale(.8); } .cross.locked::after { background:#ff4a3a; }
+.ammo { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom) + 52px); transform:translateX(-50%); font-size:11px; letter-spacing:2px; color:#ffe6a8; }

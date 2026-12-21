@@ -75,7 +75,7 @@ async function boot() {
     return {
       camYaw: i.camYaw + keyYaw,
       moveX: i.moveX || (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), moveZ: i.moveZ || (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0),
-      hop: i.hop || keys.has('Space'), attack: i.attack || keys.has('KeyJ'), slide: i.slide || keys.has('KeyK'), grab: i.grab || keys.has('KeyL'), dog: i.dog || keys.has('KeyH'),
+      hop: i.hop || keys.has('Space'), attack: i.attack || keys.has('KeyJ'), slide: i.slide || keys.has('KeyK'), grab: i.grab || keys.has('KeyL'), dog: i.dog || keys.has('KeyH'), fire: i.fire || keys.has('KeyF'),
     };
   };
   let lastInput: PlayerInput = NO_INPUT;
@@ -121,6 +121,7 @@ async function boot() {
     game = new Game(s, view, ui, {
       save, persist,
       onPauseTapped: () => openPause(),
+      onBlaster: (has) => controls.setFireVisible(has),
       onFinished: (r) => {
         controls.setVisible(false);
         const solo = roomCode === '';
@@ -133,6 +134,7 @@ async function boot() {
       },
     });
     controls.resetCamera();
+    controls.setFireVisible(false);
     // the story so far, over the opening scene; the controls appear when it is done
     const pages = s.world?.def.story?.intro ?? [];
     if (pages.length) closeOverlay = showStory(ui, pages, () => { closeOverlay = null; if (game) controls.setVisible(true); });

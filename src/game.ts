@@ -5,6 +5,8 @@ import { voice } from './audio/voice';
 import { MAX_HEARTS } from './core/health';
 import type { PlayerMode } from './core/player';
 import { applyLevelResult, type SaveData } from './core/save';
+import { ENEMIES } from './core/enemy';
+import { aimAt, BLASTER } from './core/shots';
 import { dist, distXZ, pointInAABB, type PlayerInput } from './core/types';
 import type { World, WorldEvent } from './core/world';
 import { GuestSession, HostSession } from './net/session';
@@ -17,6 +19,8 @@ export type GameHooks = {
   onPauseTapped(): void;
   onFinished(result: { bugs: number; relics: boolean[]; newMove: boolean }): void;
   onEnded(reason: 'host-left' | 'refused'): void;
+  /** called when Hopper gets (or already has) a blaster, so the FIRE button can appear */
+  onBlaster(has: boolean): void;
 };
 
 export class Game {
@@ -33,6 +37,8 @@ export class Game {
   private finishT = -1;
   private done = false;
   private rosterSize = 1;
+  private hadBlaster = false;
+  private wasReloading = false;
 
   constructor(private session: HostSession | GuestSession, private view: View, uiRoot: HTMLElement, private hooks: GameHooks) {
     this.isHost = session instanceof HostSession;
@@ -85,6 +91,17 @@ export class Game {
     if (!!me.attack && !this.prevAttack) sfx.play('punch');
     this.prevAttack = !!me.attack;
 
+    // blaster read-out
+    if (me.hasBlaster !== this.hadBlaster) { this.hadBlaster = me.hasBlaster; this.hooks.onBlaster(me.hasBlaster); }
+    if (me.hasBlaster) {
+      const targets = this.world.enemies.filter(e => e.ai !== 'dead').map(e => ({ id: e.id, pos: e.pos, radius: ENEMIES[e.kind].radius }));
+      if (this.world.boss.ai !== 'dead' && this.world.boss.ai !== 'sleep') targets.push({ id: 'boss', pos: this.world.boss.pos, radius: 1.6 });
+      const lock = aimAt({ x: me.pos.x, y: me.pos.y + BLASTER.muzzleY, z: me.pos.z }, input.camYaw, targets).lockId !== null;
+      this.hud.setBlaster({ ammo: me.ammo, max: BLASTER.mag, reloading: me.reloadT > 0, locked: lock });
+      if (me.reloadT > 0 && !this.wasReloading) sfx.play('reload');
+      this.wasReloading = me.reloadT > 0;
+    } else this.hud.setBlaster(null);
+
     // HUD
     this.hud.setHearts(me.hearts);
     this.hud.setBugs(this.session.bugs);
@@ -131,7 +148,12 @@ export class Game {
       case 'glowbug': sfx.play('glowbug'); break;
       case 'relic': sfx.play('relic'); this.hud.toast('You found a relic!'); break;
       case 'heart': sfx.play('relic'); break;
-      case 'weapon': sfx.play('checkpoint'); this.hud.toast('A stick! Tap HIT to swing it, hold for a big swing.', 4000); voice.say("That'll do."); break;
+      case 'weapon':
+        sfx.play('checkpoint');
+        if (e.weapon === 'blaster') { this.hud.toast('A wooden blaster! Hold FIRE to shoot. It aims at whatever is ahead of you.', 5000); voice.say('Now it is a fair fight.'); }
+        else { this.hud.toast('A stick! Tap HIT to swing it, hold for a big swing.', 4000); voice.say("That'll do."); }
+        break;
+      case 'shot': sfx.play(e.team === 'enemy' ? 'eshoot' : 'shoot'); break;
       case 'hurt': if (mine) sfx.play('hurt'); break;
       case 'fell': if (mine) sfx.play('hurt'); break;
       case 'down': if (mine) sfx.play('hurt'); break;

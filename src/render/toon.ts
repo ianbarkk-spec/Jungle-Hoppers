@@ -95,6 +95,9 @@ export type HumanRig = {
   hips: THREE.Group;            // raised to hip height; the animator moves it up and down
   bones: Record<RigBone, THREE.Object3D>;
   setStick(on: boolean): void;
+  setBlaster(on: boolean): void;
+  /** 0..1: swing both arms forward to hold a blaster level (call after the animator has posed the body) */
+  aimArms(k: number): void;
   setTrophies(n: number): void;
 };
 
@@ -107,10 +110,27 @@ function eye(x: number, y: number, z: number, r: number, pupil = 0x20140e): THRE
   return g;
 }
 
-export function buildHuman(a: Appearance, trophies = 0): HumanRig {
-  const skin = SKIN[a.skin % SKIN.length], hairC = HAIR_COLORS[a.hairColor % HAIR_COLORS.length];
-  const coat = COATS[a.coat % COATS.length], fur = lighten(coat, 0.55), w = BODIES[a.body % BODIES.length];
-  const trousers = 0x3b4252, boots = 0x5a3b22;
+/** a wooden blaster: carved stock, a fat barrel, a peg for a sight. Points along -X (the right hand's forward). */
+function blasterModel(): THREE.Group {
+  const g = grp(0, 0, 0);
+  const L = { line: true };
+  const body = tube(0.05, 0.06, 0.5, 0x8a5c34, -0.2, 0.01, 0, L); body.rotation.z = Math.PI / 2; g.add(body);
+  const barrel = tube(0.032, 0.038, 0.42, 0xb9834f, -0.62, 0.03, 0, L); barrel.rotation.z = Math.PI / 2; g.add(barrel);
+  g.add(ball(0.09, 0.09, 0.09, 0x6b4423, -0.84, 0.03, 0));                     // muzzle ring
+  const stock = ball(0.3, 0.13, 0.08, 0x6b4423, 0.12, -0.04, 0, L); g.add(stock);
+  g.add(ball(0.05, 0.14, 0.05, 0x6b4423, -0.08, -0.09, 0));                    // grip
+  g.add(ball(0.03, 0.07, 0.03, 0xfff3dc, -0.5, 0.09, 0));                      // sight peg
+  return g;
+}
+const AIM_R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2 + 0.06);
+const AIM_L = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2 - 0.42);
+const AIM_FORE = new THREE.Quaternion();
+
+/** `soldier` dresses the same skeleton as one of the Tyrant's tiger troopers: tiger head, helmet, grey-green coat, claw armband */
+export function buildHuman(a: Appearance, trophies = 0, soldier = false): HumanRig {
+  const skin = soldier ? 0xf5912a : SKIN[a.skin % SKIN.length], hairC = HAIR_COLORS[a.hairColor % HAIR_COLORS.length];
+  const coat = soldier ? 0x6f7a5c : COATS[a.coat % COATS.length], fur = soldier ? 0x4d5540 : lighten(coat, 0.55), w = soldier ? 1.08 : BODIES[a.body % BODIES.length];
+  const trousers = soldier ? 0x565f47 : 0x3b4252, boots = soldier ? 0x2a2622 : 0x5a3b22;
   const L = { line: true };
   const root = grp();
   const hips = grp(0, HIP_HEIGHT, 0); root.add(hips);
@@ -133,6 +153,19 @@ export function buildHuman(a: Appearance, trophies = 0): HumanRig {
   const Neck = bone('Neck', Chest, 0, 0.32, 0);
   Neck.add(tube(0.055, 0.06, 0.1, skin, 0, 0.03, 0));
   const Head = bone('Head', Neck, 0, 0.06, 0);
+  if (soldier) {
+    const black = 0x1f1611, white = 0xfff4e0;
+    Head.add(ball(0.42, 0.4, 0.4, skin, 0, 0.2, 0, L));
+    Head.add(ball(0.24, 0.17, 0.18, white, 0, 0.12, 0.17, L), ball(0.08, 0.06, 0.05, 0xd9627a, 0, 0.17, 0.265));
+    for (const s of [1, -1]) {
+      Head.add(ball(0.13, 0.14, 0.07, skin, 0.15 * s, 0.4, -0.02, L));
+      const e = ball(0.1, 0.085, 0.04, 0xffe14a, 0.095 * s, 0.25, 0.168, { glow: true }); e.add(ball(0.25, 0.8, 0.5, 0x120c08, 0, 0, 0.35, { glow: true })); Head.add(e);
+      const br = limb(0.018, 0.1, black); br.position.set(0.15 * s, 0.315, 0.165); br.rotation.z = s * (Math.PI / 2 + 0.5); Head.add(br);
+      const st = ball(0.035, 0.13, 0.05, black, 0.19 * s, 0.2, 0.06); Head.add(st);
+    }
+    // a bowl helmet, and the Tyrant's mark: a red band with three black claw strokes (an invented emblem)
+    Head.add(ball(0.5, 0.26, 0.5, 0x4a5240, 0, 0.36, 0, L), ring(0.245, 0.03, 0x3a4132, 0, 0.31, 0));
+  } else {
   Head.add(ball(0.4, 0.4, 0.38, skin, 0, 0.2, 0, L));
   Head.add(ball(0.07, 0.1, 0.05, skin, 0.2, 0.19, 0), ball(0.07, 0.1, 0.05, skin, -0.2, 0.19, 0)); // ears
   Head.add(eye(0.085, 0.215, 0.152, 0.062), eye(-0.085, 0.215, 0.152, 0.062));
@@ -148,6 +181,10 @@ export function buildHuman(a: Appearance, trophies = 0): HumanRig {
     case 3: Head.add(cap(), ball(0.17, 0.17, 0.17, hairC, 0, 0.47, -0.08, L)); break;                                 // bun
     case 4: for (let i = 0; i < 5; i++) Head.add(ball(0.09, 0.16 - Math.abs(i - 2) * 0.02, 0.1, hairC, 0, 0.41 - Math.abs(i - 2) * 0.015, 0.14 - i * 0.075)); break; // stripe
   }
+  }
+  if (soldier) {
+    for (let i = 0; i < 5; i++) Hips.add(ball(0.09, 0.09, 0.18, i % 2 ? 0x1f1611 : 0xf5912a, 0, -0.12 - i * 0.07, -0.2 - i * 0.12)); // tail
+  }
   let stick: THREE.Object3D | null = null;
   let rHand: THREE.Object3D | null = null;
   for (const s of [1, -1] as const) {
@@ -162,6 +199,7 @@ export function buildHuman(a: Appearance, trophies = 0): HumanRig {
     const Hand = bone((S + 'Hand') as RigBone, Fore, 0.25 * s, 0, 0);
     Hand.add(ball(0.15, 0.13, 0.14, skin, 0.05 * s, 0, 0, L));                            // chunky cartoon mitts
     if (s === -1) rHand = Hand;
+    if (soldier && s === 1) { const band = ring(0.086, 0.03, 0xb3261e, 0.13, 0, 0); band.rotation.set(0, Math.PI / 2, 0); Arm.add(band); const cl = ball(0.02, 0.09, 0.1, 0x111111, 0.13, 0.06, 0.06); Arm.add(cl); }
     const dir = new THREE.Vector3(LEG_DIR.x * s, LEG_DIR.y, 0);
     const Up = bone((S + 'UpLeg') as RigBone, Hips, 0.1 * w * s, -0.05, 0);
     Up.add(aim(limb(0.09, 0.4, trousers, L), dir));
@@ -179,6 +217,16 @@ export function buildHuman(a: Appearance, trophies = 0): HumanRig {
       rHand.add(stick);
     } else if (!on && stick) { stick.removeFromParent(); stick = null; }
   };
+  let blaster: THREE.Object3D | null = null;
+  const setBlaster = (on: boolean) => {
+    if (on && !blaster && rHand) { blaster = blasterModel(); rHand.add(blaster); }
+    else if (!on && blaster) { blaster.removeFromParent(); blaster = null; }
+  };
+  const aimArms = (k: number) => {
+    if (k <= 0) return;
+    B.RArm.quaternion.slerp(AIM_R, k); B.LArm.quaternion.slerp(AIM_L, k);
+    B.RForeArm.quaternion.slerp(AIM_FORE, k); B.LForeArm.quaternion.slerp(AIM_FORE, k); B.RHand.quaternion.slerp(AIM_FORE, k);
+  };
   const setTrophies = (n: number) => {
     trophyHolder.clear();
     for (let i = 0; i < Math.min(n, 5); i++) {
@@ -187,7 +235,7 @@ export function buildHuman(a: Appearance, trophies = 0): HumanRig {
     }
   };
   setTrophies(trophies);
-  return { root, hips, bones: B, setStick, setTrophies };
+  return { root, hips, bones: B, setStick, setBlaster, aimArms, setTrophies };
 }
 
 // ------------------------------------------------------------------ animals (animated in code)

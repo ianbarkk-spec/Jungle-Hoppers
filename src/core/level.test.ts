@@ -48,7 +48,7 @@ describe('level 1', () => {
     expect(level01.checkpoints.length).toBeGreaterThanOrEqual(4);
     expect(level01.glowbugs.length).toBeGreaterThanOrEqual(120);
     expect(level01.glowbugs.length).toBeLessThanOrEqual(160);
-    expect(level01.weaponPickups.length).toBe(1);
+    expect(level01.weaponPickups.map(w => w.weapon).sort()).toEqual(['blaster', 'stick']);
     expect(level01.heartPickups.length).toBe(3);
     const inTraps = level01.gates.reduce((n, g) => n + g.waves.reduce((m, w) => m + w.length, 0), 0);
     expect(level01.enemies.length + inTraps).toBeGreaterThanOrEqual(40);

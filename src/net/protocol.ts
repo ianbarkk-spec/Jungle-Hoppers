@@ -12,6 +12,8 @@ export type PlayerNet = {
   id: string; x: number; y: number; z: number; yaw: number; mode: string; anim: string; animTime: number;
   hearts: number; weapon: string; grab: boolean; atk: AttackKind | null; atkT: number; vine: number; charge: number; inv: number;
   dx: number; dy: number; dz: number; dyaw: number; dai: string; dmove: boolean;
+  /** blaster: has one, is aiming, shots fired so far (others draw a pellet when this goes up) */
+  bl: boolean; aim: boolean; sh: number;
 };
 export type Msg =
   | { t: 'hello'; name: string; appearance: Appearance; proto: number }
@@ -36,10 +38,10 @@ const vec = (x: unknown): x is Vec3 => obj(x) && num(x.x) && num(x.y) && num(x.z
 const boolArr = (x: unknown) => Array.isArray(x) && x.length < 2000 && x.every(bool);
 const MODES = ['ground', 'air', 'climb', 'swing', 'swim', 'slide', 'down'];
 const ATK = ['punch1', 'punch2', 'kick', 'heavy', 'stickSwing', 'stickHeavy'];
-const KINDS = ['snake', 'spider', 'boar', 'tiger'];
-const E_AI = ['idle', 'chase', 'windup', 'strike', 'recover', 'dead'];
+const KINDS = ['snake', 'spider', 'boar', 'tiger', 'soldier'];
+const E_AI = ['idle', 'chase', 'windup', 'strike', 'recover', 'aim', 'dead'];
 const B_AI = ['sleep', 'stalk', 'swipeWindup', 'swipe', 'pounceWindup', 'pounce', 'spinWindup', 'spin', 'roar', 'stunned', 'dead'];
-const EVENTS = ['glowbug', 'relic', 'weapon', 'heart', 'hurt', 'down', 'revive', 'enemyHit', 'enemyDead', 'checkpoint', 'bossPhase', 'bossAttack', 'bossDead', 'wipe', 'voice', 'bark', 'fell', 'wave', 'gate'];
+const EVENTS = ['glowbug', 'relic', 'weapon', 'heart', 'hurt', 'down', 'revive', 'enemyHit', 'enemyDead', 'checkpoint', 'bossPhase', 'bossAttack', 'bossDead', 'wipe', 'voice', 'bark', 'fell', 'wave', 'gate', 'shot', 'shotEnd'];
 
 function appearance(x: unknown): boolean {
   return obj(x) && ['skin', 'hair', 'hairColor', 'coat', 'body'].every(k => num(x[k]) && Number.isInteger(x[k]) && (x[k] as number) >= 0 && (x[k] as number) < 100);
@@ -51,17 +53,19 @@ function playerNet(s: unknown): boolean {
   return obj(s) && str(s.id, 16) && num(s.x) && num(s.y) && num(s.z) && num(s.yaw) && MODES.includes(s.mode as string) &&
     str(s.anim, 16) && num(s.animTime) && num(s.hearts) && s.hearts >= 0 && s.hearts <= 5 && (s.weapon === 'fists' || s.weapon === 'stick') &&
     bool(s.grab) && (s.atk === null || ATK.includes(s.atk as string)) && num(s.atkT) && num(s.vine) && num(s.charge) && num(s.inv) &&
-    num(s.dx) && num(s.dy) && num(s.dz) && num(s.dyaw) && str(s.dai, 12) && bool(s.dmove);
+    num(s.dx) && num(s.dy) && num(s.dz) && num(s.dyaw) && str(s.dai, 12) && bool(s.dmove) && bool(s.bl) && bool(s.aim) && num(s.sh);
 }
 function snapshot(s: unknown): boolean {
   if (!obj(s) || !num(s.time) || !num(s.checkpoint) || !Array.isArray(s.enemies) || s.enemies.length > 400) return false;
   for (const e of s.enemies) {
     if (!obj(e) || !str(e.id, 12) || !KINDS.includes(e.kind as string) || !vec(e.pos) || !vec(e.home) || !num(e.yaw) || !num(e.hp) ||
-      !E_AI.includes(e.ai as string) || !num(e.t) || !(e.targetId === null || str(e.targetId, 16)) || !bool(e.returning) || !num(e.hurtT)) return false;
+      !E_AI.includes(e.ai as string) || !num(e.t) || !(e.targetId === null || str(e.targetId, 16)) || !bool(e.returning) || !num(e.hurtT) || !num(e.burst)) return false;
   }
   const b = s.boss;
   if (!obj(b) || !vec(b.pos) || !vec(b.aim) || !vec(b.from) || !num(b.yaw) || !num(b.hp) || !num(b.maxHp) || b.maxHp <= 0 || ![1, 2, 3].includes(b.phase as number) ||
     !B_AI.includes(b.ai as string) || !num(b.t) || !num(b.cooldown) || !num(b.dur) || !num(b.roared) || !num(b.hurtT) || !num(b.hitCd) || !num(b.campT) || !(b.targetId === null || str(b.targetId, 16))) return false;
+  if (!Array.isArray(s.shots) || s.shots.length > 200) return false;
+  for (const sh of s.shots) if (!obj(sh) || !num(sh.id) || !str(sh.owner, 16) || sh.team !== 'enemy' || !vec(sh.pos) || !vec(sh.vel) || !num(sh.life) || !num(sh.damage) || sh.damage < 0 || sh.damage > 3) return false;
   const gt = s.gates;
   if (!obj(gt) || !boolArr(gt.open) || !Array.isArray(gt.wave) || gt.wave.length > 100 || !gt.wave.every(num)) return false;
   const c = s.collected;
@@ -76,7 +80,9 @@ function event(e: unknown): boolean {
   switch (e.type) {
     case 'glowbug': case 'relic': case 'checkpoint': case 'gate': return idx(e.index);
     case 'wave': return idx(e.index) && idx(e.wave);
-    case 'weapon': return pid(e.playerId) && e.weapon === 'stick';
+    case 'weapon': return pid(e.playerId) && (e.weapon === 'stick' || e.weapon === 'blaster');
+    case 'shot': return (e.team === 'player' || e.team === 'enemy') && str(e.owner, 16) && vec(e.pos) && vec(e.dir);
+    case 'shotEnd': return vec(e.pos);
     case 'heart': return pid(e.playerId) && idx(e.index);
     case 'hurt': return pid(e.playerId) && num(e.amount) && e.amount >= 0 && e.amount <= 5;
     case 'down': case 'revive': case 'bark': case 'fell': return pid(e.playerId);

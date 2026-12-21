@@ -78,6 +78,22 @@ difficulty is tuned so a 7-year-old with a helper can finish a level.
 - The game saves. On winning: Start Over or Main Menu.
 - Web game now, App Store later.
 
+## Changes asked for by the owner on 2026-12-21, after playing Level 1
+
+- Level 1 took two players about 2 minutes. Levels must be much longer: tiger traps (barriers that open only
+  when every wave of enemies in them is beaten) now gate the path, and bosses get half again as much health
+  per extra player.
+- The hop is instant on press, higher the longer the button is held, with a little forgiveness either side of
+  an edge or a landing, and cartoon squash and stretch.
+- The game is now also a third-person shooter. Players and the tiger army carry wooden blasters that fire
+  wood pellets (toy-like versions of Second World War rifles, never real guns). Pellets are visible and can
+  be dodged; the player's aim snaps to an enemy that is roughly ahead. Punching, kicking and the stick remain.
+- The tiger army is the centre of the story from Level 1 on, not from Level 8: uniformed tiger soldiers under
+  the Tiger Tyrant, called Clawdolf in the game, fight the players in battles styled on that war (trenches,
+  bunkers, watchtowers, supply dumps). The story is plainly good against evil and should be moving.
+- Unchanged anti-goals: an invented claw emblem instead of real Nazi symbols, slogans or salutes; no gore;
+  nothing copied from an existing game.
+
 ## Builder's calls (not yet confirmed by the owner unless noted)
 
 ### Technology

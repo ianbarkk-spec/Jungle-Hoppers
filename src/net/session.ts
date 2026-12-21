@@ -23,6 +23,7 @@ function toNet(p: PlayerState, d: DogState | undefined): PlayerNet {
     hearts: p.hearts, weapon: p.weapon, grab: p.grabbing, atk: p.attack?.kind ?? null, atkT: r(p.attack?.t ?? 0), vine: p.swingVine,
     charge: p.charging ? r(p.hopCharge) : 0, inv: r(p.invuln),
     dx: r(d?.pos.x ?? p.pos.x), dy: r(d?.pos.y ?? p.pos.y), dz: r(d?.pos.z ?? p.pos.z), dyaw: r(d?.yaw ?? 0), dai: d?.ai ?? 'follow', dmove: d?.moving ?? false,
+    bl: p.hasBlaster, aim: p.aimT > 0, sh: p.shotsFired,
   };
 }
 function fromNet(world: World, s: PlayerNet) {
@@ -33,6 +34,7 @@ function fromNet(world: World, s: PlayerNet) {
   p.grabbing = s.grab; p.swingVine = s.vine; p.invuln = s.inv;
   p.charging = s.charge > 0; p.hopCharge = s.charge;
   p.attack = s.atk ? { kind: s.atk, t: s.atkT, hitDone: true, combo: 0 } : null;
+  p.aimT = s.aim ? 0.3 : 0; p.shotsFired = s.sh;
   const d = world.dogs.get(s.id);
   if (d) { d.pos.x = s.dx; d.pos.y = s.dy; d.pos.z = s.dz; d.yaw = s.dyaw; d.ai = s.dai as DogState['ai']; d.moving = s.dmove; }
 }

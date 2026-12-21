@@ -15,6 +15,8 @@ export class Hud {
   private prompt: HTMLElement;
   private toastEl: HTMLElement;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private cross: HTMLElement;
+  private ammo: HTMLElement;
 
   constructor(root: HTMLElement, onPause: () => void) {
     const h = this.el = el('div', 'hud');
@@ -38,7 +40,9 @@ export class Hud {
     this.prompt = el('div', 'prompt'); this.prompt.hidden = true;
     this.toastEl = el('div', 'toast'); this.toastEl.hidden = true;
     this.sub = el('div', 'subtitle'); this.sub.hidden = true;
-    h.append(top, this.boss, this.toastEl, this.prompt, this.sub);
+    this.cross = el('div', 'cross'); this.cross.hidden = true;
+    this.ammo = el('div', 'ammo'); this.ammo.hidden = true;
+    h.append(top, this.boss, this.toastEl, this.prompt, this.sub, this.cross, this.ammo);
     root.appendChild(h);
   }
 
@@ -63,6 +67,13 @@ export class Hud {
     this.toastEl.textContent = text; this.toastEl.hidden = false;
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => { this.toastEl.hidden = true; }, ms);
+  }
+  /** blaster read-out: null hides it; `locked` turns the crosshair red when the aim has found a target */
+  setBlaster(b: { ammo: number; max: number; reloading: boolean; locked: boolean } | null) {
+    this.cross.hidden = !b; this.ammo.hidden = !b;
+    if (!b) return;
+    this.cross.classList.toggle('locked', b.locked);
+    this.ammo.textContent = b.reloading ? 'reloading…' : '●'.repeat(b.ammo) + '○'.repeat(Math.max(0, b.max - b.ammo));
   }
   setVisible(v: boolean) { this.el.hidden = !v; }
   dispose() { if (this.toastTimer) clearTimeout(this.toastTimer); this.el.remove(); }

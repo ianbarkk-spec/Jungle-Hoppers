@@ -4,12 +4,12 @@ import { pointInAABB, v3, type AABB, type Vec3 } from './types';
 
 export type Mat = 'grass' | 'dirt' | 'stone' | 'wood' | 'leaf' | 'water' | 'dark';
 export type Block = AABB & { mat: Mat; solid?: boolean };
-export type EnemyKind = 'snake' | 'spider' | 'boar' | 'tiger';
+export type EnemyKind = 'snake' | 'spider' | 'boar' | 'tiger' | 'soldier';
 export type PropKind = 'bones' | 'bush' | 'fern' | 'rock' | 'mushroom' | 'gate' | 'skull';
 export type LevelDef = {
   id: number; name: string; spawn: Vec3; blocks: Block[]; water: AABB[];
   climbables: AABB[]; vines: Vine[]; checkpoints: Vec3[]; glowbugs: Vec3[]; relics: [Vec3, Vec3, Vec3];
-  weaponPickups: { pos: Vec3; weapon: 'stick' }[]; heartPickups: Vec3[];
+  weaponPickups: { pos: Vec3; weapon: 'stick' | 'blaster' }[]; heartPickups: Vec3[];
   enemies: { kind: EnemyKind; pos: Vec3 }[]; bossArena: AABB; bossSpawn: Vec3;
   darkZones: AABB[]; voiceTriggers: { zone: AABB; line: string }[];
   /** decoration only, never collides */

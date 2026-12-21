@@ -3,9 +3,11 @@ export type AABB = { min: Vec3; max: Vec3 };
 export type PlayerInput = {
   moveX: number; moveZ: number; camYaw: number;
   hop: boolean; attack: boolean; slide: boolean; grab: boolean; dog: boolean;
+  /** hold to shoot the wooden blaster */
+  fire: boolean;
 };
 export const NO_INPUT: PlayerInput = Object.freeze({
-  moveX: 0, moveZ: 0, camYaw: 0, hop: false, attack: false, slide: false, grab: false, dog: false,
+  moveX: 0, moveZ: 0, camYaw: 0, hop: false, attack: false, slide: false, grab: false, dog: false, fire: false,
 });
 export const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 export function aabbOverlap(a: AABB, b: AABB): boolean {

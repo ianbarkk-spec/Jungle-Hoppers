@@ -17,7 +17,7 @@ describe('protocol', () => {
     { t: 'welcome', yourId: 'p1', level: 1, snapshot: w.snapshot(), roster: [{ id: 'host', name: 'h', appearance: defaultSave().appearance }], started: true },
     { t: 'refuse', reason: 'full' },
     { t: 'roster', roster: [] },
-    { t: 'player', state: { id: 'p1', x: 1, y: 2, z: 3, yaw: 0.5, mode: 'ground', anim: 'run', animTime: 0.2, hearts: 5, weapon: 'fists', grab: false, atk: null, atkT: 0, vine: -1, charge: 0, inv: 0, dx: 0, dy: 0, dz: 0, dyaw: 0, dai: 'follow', dmove: true } },
+    { t: 'player', state: { id: 'p1', x: 1, y: 2, z: 3, yaw: 0.5, mode: 'ground', anim: 'run', animTime: 0.2, hearts: 5, weapon: 'fists', grab: false, atk: null, atkT: 0, vine: -1, charge: 0, inv: 0, dx: 0, dy: 0, dz: 0, dyaw: 0, dai: 'follow', dmove: true, bl: false, aim: false, sh: 0 } },
     { t: 'world', snapshot: w.snapshot() },
     { t: 'hit', targetId: 'e1', damage: 2, from: v3(0, 0, 0), knockback: v3(1, 0, 0) },
     { t: 'events', events: [{ type: 'glowbug', index: 3 }] },

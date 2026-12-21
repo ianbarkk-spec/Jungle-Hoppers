@@ -1,19 +1,22 @@
 import { groundY } from './collision';
+import { clearLine, pointInSolids } from './shots';
 import type { EnemyKind } from './level';
 import type { PlayerState, Terrain } from './player';
 import { distXZ, type Vec3 } from './types';
 
-export type EnemyAI = 'idle' | 'chase' | 'windup' | 'strike' | 'recover' | 'dead';
+export type EnemyAI = 'idle' | 'chase' | 'windup' | 'strike' | 'recover' | 'aim' | 'dead';
 export type EnemyState = {
   id: string; kind: EnemyKind; pos: Vec3; yaw: number; hp: number;
   ai: EnemyAI; t: number; targetId: string | null; home: Vec3;
-  returning: boolean; hurtT: number;
+  returning: boolean; hurtT: number; burst: number;
 };
 export type EnemyDef = {
   hp: number; speed: number; aggro: number; reach: number; damage: number;
   windup: number; recover: number; radius: number;
   /** when set, the strike is a straight charge at this speed lasting `chargeTime` */
   charge?: number; chargeTime?: number;
+  /** soldiers: shoot from this far, after `aim` seconds of warning, `burst` pellets `gap` apart, then `cooldown` */
+  ranged?: { range: number; aim: number; burst: number; gap: number; cooldown: number };
 };
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -21,11 +24,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   spider: { hp: 3, speed: 4, aggro: 10, reach: 1.3, damage: 1, windup: 0.4, recover: 0.7, radius: 0.55 },
   boar: { hp: 5, speed: 3, aggro: 10, reach: 6, damage: 1, windup: 0.7, recover: 1.2, radius: 0.7, charge: 7, chargeTime: 1.1 },
   tiger: { hp: 8, speed: 6, aggro: 10, reach: 1.9, damage: 2, windup: 0.5, recover: 0.9, radius: 0.85 },
+  soldier: { hp: 4, speed: 3.2, aggro: 22, reach: 1.7, damage: 1, windup: 0.5, recover: 0.7, radius: 0.5, ranged: { range: 16, aim: 0.8, burst: 2, gap: 0.25, cooldown: 1.6 } },
 };
 export const LEASH = 25;
 
 export function createEnemy(id: string, kind: EnemyKind, pos: Vec3): EnemyState {
-  return { id, kind, pos: { ...pos }, yaw: 0, hp: ENEMIES[kind].hp, ai: 'idle', t: 0, targetId: null, home: { ...pos }, returning: false, hurtT: 0 };
+  return { id, kind, pos: { ...pos }, yaw: 0, hp: ENEMIES[kind].hp, ai: 'idle', t: 0, targetId: null, home: { ...pos }, returning: false, hurtT: 0, burst: 0 };
 }
 
 /** walk on the ground toward (tx,tz); refuses to step off ledges or up walls */
@@ -37,6 +41,7 @@ export function walkToward(pos: Vec3, tx: number, tz: number, speed: number, dt:
   const nx = pos.x + dx / d * step, nz = pos.z + dz / d * step;
   const g = groundY({ x: nx, y: pos.y + 0.6, z: nz }, t.solids);
   if (g === -Infinity || pos.y - g > 1.5) return 0; // pit or big drop
+  if (pointInSolids(nx, g + 0.7, nz, t.solids)) return 0; // a wall, a trunk or a trap fence
   pos.x = nx; pos.z = nz; pos.y = g;
   return step;
 }
@@ -61,7 +66,8 @@ export function damageEnemy(e: EnemyState, amount: number, knockback: Vec3): voi
   else if (e.ai !== 'strike') { e.ai = 'recover'; e.t = 0.3; }
 }
 
-export function stepEnemy(e: EnemyState, players: PlayerState[], dt: number, t: Terrain): { hitPlayerId?: string } {
+const MUZZLE = 1.25;
+export function stepEnemy(e: EnemyState, players: PlayerState[], dt: number, t: Terrain): { hitPlayerId?: string; shoot?: { from: Vec3; dir: Vec3 } } {
   const def = ENEMIES[e.kind];
   e.hurtT = Math.max(0, e.hurtT - dt);
   if (e.ai === 'dead') { e.t += dt; return {}; }
@@ -89,8 +95,26 @@ export function stepEnemy(e: EnemyState, players: PlayerState[], dt: number, t: 
       face(target.pos.x, target.pos.z);
       const d = distXZ(e.pos, target.pos);
       if (d <= def.reach && Math.abs(target.pos.y - e.pos.y) < 2.5) { e.ai = 'windup'; e.t = def.windup; }
+      else if (def.ranged && d <= def.ranged.range &&
+        clearLine({ x: e.pos.x, y: e.pos.y + MUZZLE, z: e.pos.z }, { x: target.pos.x, y: target.pos.y + 0.9, z: target.pos.z }, t.solids)) {
+        e.ai = 'aim'; e.t = def.ranged.aim; e.burst = def.ranged.burst;       // stop, raise the blaster: the player's warning
+      }
       else walkToward(e.pos, target.pos.x, target.pos.z, def.speed, dt, t);
       return {};
+    }
+    case 'aim': {
+      const r = def.ranged;
+      if (!target || !r) { e.ai = 'idle'; return {}; }
+      face(target.pos.x, target.pos.z);
+      e.t -= dt;
+      if (e.t > 0) return {};
+      const from = { x: e.pos.x + Math.sin(e.yaw) * 0.6, y: e.pos.y + MUZZLE, z: e.pos.z + Math.cos(e.yaw) * 0.6 };
+      const to = { x: target.pos.x, y: target.pos.y + (target.mode === 'slide' ? 0.45 : 0.9), z: target.pos.z };
+      if (!clearLine(from, to, t.solids)) { e.ai = 'chase'; return {}; }
+      const l = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1;
+      e.burst--;
+      if (e.burst > 0) e.t = r.gap; else { e.ai = 'recover'; e.t = r.cooldown; }
+      return { shoot: { from, dir: { x: (to.x - from.x) / l, y: (to.y - from.y) / l, z: (to.z - from.z) / l } } };
     }
     case 'windup': {
       e.t -= dt;
@@ -120,6 +144,13 @@ export function stepEnemy(e: EnemyState, players: PlayerState[], dt: number, t: 
     }
     case 'recover': {
       e.t -= dt;
+      if (def.ranged && target) {
+        // between bursts a soldier sidesteps, so the fight keeps moving
+        const side = e.id.charCodeAt(e.id.length - 1) % 2 ? 1 : -1;
+        const dx = target.pos.x - e.pos.x, dz = target.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
+        face(target.pos.x, target.pos.z);
+        walkToward(e.pos, e.pos.x - dz / d * side * 3, e.pos.z + dx / d * side * 3, def.speed * 0.7, dt, t);
+      }
       if (e.t <= 0) e.ai = e.targetId ? 'chase' : 'idle';
       return {};
     }

@@ -1,6 +1,6 @@
 import { audio, noise } from './engine';
 
-export type SfxName = 'hop' | 'land' | 'punch' | 'hit' | 'hurt' | 'glowbug' | 'relic' | 'growl' | 'roar' | 'pop' | 'bark' | 'splash' | 'checkpoint' | 'win';
+export type SfxName = 'hop' | 'land' | 'punch' | 'hit' | 'hurt' | 'glowbug' | 'relic' | 'growl' | 'roar' | 'pop' | 'bark' | 'splash' | 'checkpoint' | 'win' | 'shoot' | 'eshoot' | 'reload';
 
 function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
   const ctx = audio.ctx!, t = ctx.currentTime + delay;
@@ -53,6 +53,9 @@ export const sfx = {
       case 'bark': tone('sawtooth', 420, 210, 0.09, 0.25); tone('sawtooth', 460, 220, 0.1, 0.25, 0.14); break;
       case 'splash': burst(1800, 0.5, 0.35, 0.3, 0, 'bandpass', 500); break;
       case 'checkpoint': [392, 523].forEach((f, i) => tone('triangle', f, f, 0.25, 0.2, i * 0.12)); break;
+      case 'shoot': tone('square', 520, 140, 0.07, 0.16); burst(2600, 1.2, 0.05, 0.22, 0, 'bandpass', 900); break;       // a woody pop
+      case 'eshoot': tone('square', 300, 90, 0.1, 0.14); burst(1500, 1, 0.07, 0.18, 0, 'bandpass', 600); break;
+      case 'reload': tone('triangle', 240, 240, 0.04, 0.14); tone('triangle', 360, 360, 0.05, 0.16, 0.12); break;
       case 'win': [392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.4, 0.22, i * 0.16)); break;
     }
   },

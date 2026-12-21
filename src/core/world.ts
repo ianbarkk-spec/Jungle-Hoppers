@@ -6,11 +6,13 @@ import { createEnemy, damageEnemy, stepEnemy, ENEMIES, type EnemyState } from '.
 import { damagePlayer, revivePlayer, MAX_HEARTS } from './health';
 import { terrainOf, type EnemyKind, type LevelDef } from './level';
 import { createPlayer, stepPlayer, type PlayerState, type Terrain } from './player';
+import { aimAt, pointInSolids, segmentNear, BLASTER, ENEMY_SHOT, type Shot } from './shots';
 import { dist, distXZ, pointInAABB, v3, type AABB, type PlayerInput, type Vec3 } from './types';
 
 export type WorldEvent =
   | { type: 'glowbug'; index: number } | { type: 'relic'; index: number }
-  | { type: 'weapon'; playerId: string; weapon: 'stick' } | { type: 'heart'; playerId: string; index: number }
+  | { type: 'weapon'; playerId: string; weapon: 'stick' | 'blaster' }
+  | { type: 'shot'; team: 'player' | 'enemy'; owner: string; pos: Vec3; dir: Vec3 } | { type: 'shotEnd'; pos: Vec3 } | { type: 'heart'; playerId: string; index: number }
   | { type: 'hurt'; playerId: string; amount: number } | { type: 'down'; playerId: string } | { type: 'revive'; playerId: string }
   | { type: 'enemyHit'; id: string } | { type: 'enemyDead'; id: string; kind: EnemyKind; pos: Vec3 }
   | { type: 'checkpoint'; index: number } | { type: 'bossPhase'; phase: number }
@@ -24,6 +26,8 @@ export type WorldSnapshot = {
   enemies: EnemyState[]; boss: BossState;
   collected: { glowbugs: boolean[]; relics: boolean[]; hearts: boolean[]; weapons: boolean[] };
   gates: { open: boolean[]; wave: number[] };
+  /** pellets fired by tiger soldiers (players' own pellets stay on the device that fired them) */
+  shots: Shot[];
 };
 export type PendingHit = { targetId: string; damage: number; from: Vec3; knockback: Vec3 };
 
@@ -52,6 +56,8 @@ export class World {
   paused = false;
   /** hits made by local players in a non-authority world, for the session to send to the host */
   pendingHits: PendingHit[] = [];
+  shots: Shot[] = [];
+  private shotId = 1;
   private said = new Set<number>();
   private reviveProgress = new Map<string, number>();
   private wasDown = new Set<string>();
@@ -97,9 +103,14 @@ export class World {
     if (this.players.has(id)) return;
     const slot = this.players.size;
     const p = createPlayer(id, this.spawnPoint(slot));
-    if (this.collected.weapons.some(Boolean)) p.weapon = 'stick';
+    this.armFromPickups(p);
     this.players.set(id, p);
     this.dogs.set(id, createDog(id, v3(p.pos.x + 1, p.pos.y, p.pos.z + 1)));
+  }
+
+  /** whatever the team has found so far, a newcomer has too */
+  private armFromPickups(p: PlayerState): void {
+    this.def.weaponPickups.forEach((w, i) => { if (this.collected.weapons[i]) { if (w.weapon === 'blaster') p.hasBlaster = true; else p.weapon = w.weapon; } });
   }
 
   removePlayer(id: string): void {
@@ -141,7 +152,10 @@ export class World {
     switch (e.type) {
       case 'glowbug': if (e.index < this.collected.glowbugs.length) this.collected.glowbugs[e.index] = true; break;
       case 'relic': if (e.index < this.collected.relics.length) this.collected.relics[e.index] = true; break;
-      case 'weapon': this.collected.weapons = this.collected.weapons.map(() => true); for (const p of this.players.values()) p.weapon = e.weapon; break;
+      case 'weapon':
+        this.def.weaponPickups.forEach((w, i) => { if (w.weapon === e.weapon) this.collected.weapons[i] = true; });
+        for (const p of this.players.values()) this.armFromPickups(p);
+        break;
       case 'heart': if (e.index < this.collected.hearts.length) this.collected.hearts[e.index] = true; if (me && e.playerId === localId) me.hearts = Math.min(MAX_HEARTS, me.hearts + 1); break;
       case 'hurt': if (me && e.playerId === localId) damagePlayer(me, e.amount); break;
       case 'revive': if (me && e.playerId === localId && me.mode === 'down') revivePlayer(me); break;
@@ -177,6 +191,7 @@ export class World {
       if (!input) continue;
       const dogWasHeld = p.dogHeld; p.dogHeld = input.dog;
       stepAttack(p, input, dt);
+      this.stepBlaster(p, input, dt, targets, ev);
       stepPlayer(p, input, dt, this.terrain);
       const dog = this.dogs.get(p.id);
       for (const h of resolveHits(p, targets)) {
@@ -215,6 +230,7 @@ export class World {
     }
 
     if (this.authority) this.stepAuthority(dt, playerList, ev);
+    this.stepShots(dt, targets, playerList, ev);
 
     // down transitions (for sound and HUD)
     for (const p of playerList) {
@@ -231,6 +247,10 @@ export class World {
     for (const e of this.enemies) {
       const wasDead = e.ai === 'dead';
       const r = stepEnemy(e, players, dt, this.terrain);
+      if (r.shoot && !wasDead) {
+        this.shots.push({ id: this.shotId++, owner: e.id, team: 'enemy', pos: { ...r.shoot.from }, vel: v3(r.shoot.dir.x * ENEMY_SHOT.speed, r.shoot.dir.y * ENEMY_SHOT.speed, r.shoot.dir.z * ENEMY_SHOT.speed), life: ENEMY_SHOT.life, damage: ENEMY_SHOT.damage });
+        ev.push({ type: 'shot', team: 'enemy', owner: e.id, pos: { ...r.shoot.from }, dir: r.shoot.dir });
+      }
       if (r.hitPlayerId && !wasDead) {
         const p = this.players.get(r.hitPlayerId);
         if (p && damagePlayer(p, ENEMIES[e.kind].damage)) ev.push({ type: 'hurt', playerId: p.id, amount: ENEMIES[e.kind].damage });
@@ -279,7 +299,7 @@ export class World {
       def.weaponPickups.forEach((w, i) => {
         if (!this.collected.weapons[i] && dist(w.pos, c) < PICKUP_R + 0.5) {
           this.collected.weapons[i] = true;
-          for (const q of this.players.values()) q.weapon = w.weapon;
+          for (const q of this.players.values()) this.armFromPickups(q);
           ev.push({ type: 'weapon', playerId: p.id, weapon: w.weapon });
         }
       });
@@ -321,10 +341,67 @@ export class World {
         // traps that were not finished start again from their first wave
         this.def.gates.forEach((_, i) => { if (!this.gates.open[i]) { this.gates.wave[i] = -1; this.gateT[i] = 0; } });
         this.enemies = this.enemies.filter(e => !e.id.startsWith('g'));
+        this.shots = [];
         for (const e of this.enemies) if (e.ai !== 'dead') { e.ai = 'idle'; e.targetId = null; e.returning = true; }
         ev.push({ type: 'wipe' });
       }
     } else this.allDownT = 0;
+  }
+
+  /** hold FIRE: face the aim, and let a pellet go whenever the blaster is ready */
+  private stepBlaster(p: PlayerState, input: PlayerInput, dt: number, targets: Target[], ev: WorldEvent[]) {
+    p.fireCd = Math.max(0, p.fireCd - dt);
+    p.aimT = Math.max(0, p.aimT - dt);
+    if (p.reloadT > 0) { p.reloadT -= dt; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo = BLASTER.mag; } }
+    if (!input.fire || !p.hasBlaster || p.attack || (p.mode !== 'ground' && p.mode !== 'air')) return;
+    const origin = v3(p.pos.x, p.pos.y + BLASTER.muzzleY, p.pos.z);
+    const a = aimAt(origin, input.camYaw, targets.filter(t => !(t.id === 'boss' && this.boss.ai === 'sleep' && distXZ(t.pos, p.pos) > 30)));
+    p.aimT = 0.6;
+    p.yaw = Math.atan2(a.dir.x, a.dir.z);
+    if (p.fireCd > 0 || p.reloadT > 0 || p.ammo <= 0) return;
+    p.ammo--; p.fireCd = BLASTER.rate; p.shotsFired++;
+    if (p.ammo === 0) p.reloadT = BLASTER.reload;
+    const pos = v3(origin.x + a.dir.x * 0.6, origin.y + a.dir.y * 0.6, origin.z + a.dir.z * 0.6);
+    this.shots.push({ id: this.shotId++, owner: p.id, team: 'player', pos, vel: v3(a.dir.x * BLASTER.speed, a.dir.y * BLASTER.speed, a.dir.z * BLASTER.speed), life: BLASTER.range / BLASTER.speed, damage: BLASTER.damage });
+    ev.push({ type: 'shot', team: 'player', owner: p.id, pos: { ...pos }, dir: a.dir });
+  }
+
+  private stepShots(dt: number, targets: Target[], players: PlayerState[], ev: WorldEvent[]) {
+    if (this.shots.length === 0) return;
+    const keep: Shot[] = [];
+    for (const s of this.shots) {
+      s.life -= dt;
+      const from = { ...s.pos };
+      const stepLen = Math.hypot(s.vel.x, s.vel.y, s.vel.z) * dt, n = Math.max(1, Math.ceil(stepLen / 0.4));
+      let done = s.life <= 0;
+      for (let i = 0; i < n && !done; i++) {
+        s.pos.x += s.vel.x * dt / n; s.pos.y += s.vel.y * dt / n; s.pos.z += s.vel.z * dt / n;
+        if (pointInSolids(s.pos.x, s.pos.y, s.pos.z, this.terrain.solids)) { done = true; ev.push({ type: 'shotEnd', pos: { ...s.pos } }); }
+      }
+      if (!done && s.team === 'player') {
+        for (const t of targets) {
+          const c = v3(t.pos.x, t.pos.y + Math.max(0.35, t.radius * 0.9), t.pos.z);
+          if (!segmentNear(from, s.pos, c, t.radius + 0.3)) continue;
+          const l = Math.hypot(s.vel.x, s.vel.z) || 1, kb = v3(s.vel.x / l * 1.5, 0, s.vel.z / l * 1.5);
+          if (this.authority) this.applyHit(t.id, s.damage, from, kb, ev);
+          else this.pendingHits.push({ targetId: t.id, damage: s.damage, from, knockback: kb });
+          const dog = this.dogs.get(s.owner); if (dog) dog.targetId = t.id;
+          ev.push({ type: 'shotEnd', pos: { ...c } });
+          done = true; break;
+        }
+      } else if (!done && this.authority) {
+        for (const p of players) {
+          if (p.mode === 'down') continue;
+          const c = v3(p.pos.x, p.pos.y + (p.mode === 'slide' ? 0.45 : 0.9), p.pos.z);
+          if (!segmentNear(from, s.pos, c, p.mode === 'slide' ? 0.4 : 0.5)) continue;
+          if (damagePlayer(p, s.damage)) ev.push({ type: 'hurt', playerId: p.id, amount: s.damage });
+          ev.push({ type: 'shotEnd', pos: { ...c } });
+          done = true; break;
+        }
+      }
+      if (!done) keep.push(s);
+    }
+    this.shots = keep;
   }
 
   private stepGates(dt: number, players: PlayerState[], ev: WorldEvent[]) {
@@ -378,6 +455,7 @@ export class World {
         hearts: [...this.collected.hearts], weapons: [...this.collected.weapons],
       },
       gates: { open: [...this.gates.open], wave: [...this.gates.wave] },
+      shots: this.shots.filter(s => s.team === 'enemy').map(s => ({ ...s, pos: { ...s.pos }, vel: { ...s.vel } })),
     };
   }
 
@@ -388,6 +466,7 @@ export class World {
     this.boss = s.boss;
     this.collected = s.collected;
     if (s.gates.open.length === this.gates.open.length) { this.gates = s.gates; this.rebuildSolids(); }
-    if (s.collected.weapons.some(Boolean)) for (const p of this.players.values()) p.weapon = 'stick';
+    for (const p of this.players.values()) this.armFromPickups(p);
+    this.shots = [...this.shots.filter(x => x.team === 'player'), ...s.shots];
   }
 }

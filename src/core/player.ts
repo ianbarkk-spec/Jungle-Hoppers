@@ -13,6 +13,8 @@ export type PlayerState = {
   hopHeld: boolean; slideHeld: boolean; attackHeld: boolean; attackHoldT: number; comboT: number;
   attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number; grabbing: boolean; dogHeld: boolean; vaultT: number; surfaceT: number;
   hopBuf: number; coyote: number; hopActive: boolean; hopY: number; landHard: number;
+  // wooden blaster
+  hasBlaster: boolean; ammo: number; fireCd: number; reloadT: number; aimT: number; shotsFired: number;
 };
 
 export const TUNING = {
@@ -31,6 +33,7 @@ export function createPlayer(id: string, spawn: Vec3): PlayerState {
     hopHeld: false, slideHeld: false, attackHeld: false, attackHoldT: 0, comboT: 0, attackQueued: false, attackComboNext: 0,
     charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0, grabbing: false, dogHeld: false, vaultT: 0, surfaceT: 0,
     hopBuf: 0, coyote: 0, hopActive: false, hopY: 0, landHard: 0,
+    hasBlaster: false, ammo: 12, fireCd: 0, reloadT: 0, aimT: 0, shotsFired: 0,
   };
 }
 
@@ -224,7 +227,7 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
   p.vaultT = Math.max(0, p.vaultT - dt);
   if (p.vaultT <= 0 || onGround) {
     approach(p, w.x * w.mag * speed, w.z * w.mag * speed, onGround ? TUNING.accel : TUNING.airAccel, dt);
-    if (w.mag > 0.1 && !attacking) p.yaw = Math.atan2(w.x, w.z);
+    if (w.mag > 0.1 && !attacking && p.aimT <= 0) p.yaw = Math.atan2(w.x, w.z);   // while shooting you keep facing your aim and strafe
   }
 
   // ---- the hop: instant on press, higher the longer the button is held

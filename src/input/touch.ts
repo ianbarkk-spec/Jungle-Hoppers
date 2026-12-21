@@ -1,12 +1,13 @@
 import type { PlayerInput } from '../core/types';
 
-type Btn = 'hop' | 'attack' | 'slide' | 'grab' | 'dog';
+type Btn = 'hop' | 'attack' | 'slide' | 'grab' | 'dog' | 'fire';
 const BUTTONS: { name: Btn; label: string; size: number; right: number; bottom: number; color: string }[] = [
   { name: 'hop', label: 'HOP', size: 96, right: 24, bottom: 24, color: '#3fbf6a' },
   { name: 'attack', label: 'HIT', size: 78, right: 132, bottom: 18, color: '#d9534f' },
   { name: 'slide', label: 'SLIDE', size: 68, right: 122, bottom: 108, color: '#d99a2b' },
   { name: 'grab', label: 'GRAB', size: 68, right: 30, bottom: 134, color: '#4a90d9' },
-  { name: 'dog', label: 'DOG', size: 64, right: 214, bottom: 70, color: '#9a7b4f' },
+  { name: 'dog', label: 'DOG', size: 64, right: 128, bottom: 188, color: '#9a7b4f' },
+  { name: 'fire', label: 'FIRE', size: 90, right: 228, bottom: 20, color: '#f08a24' },
 ];
 const STICK_RADIUS = 60;
 const DEAD_ZONE = 0.15;
@@ -26,6 +27,8 @@ export class TouchControls {
   private move = { x: 0, z: 0 };
   private camId: number | null = null;
   private camLast = { x: 0, y: 0 };
+  private fireId: number | null = null;   // the finger on FIRE also aims: drag it to turn
+  private fireLast = { x: 0, y: 0 };
   private camYaw = 0;
   private held = new Map<number, Btn>();
   private els = new Map<Btn, HTMLElement>();
@@ -83,6 +86,7 @@ export class TouchControls {
     if (el && this.layer.contains(el)) {
       this.held.set(t.identifier, el.dataset.btn as Btn);
       el.style.opacity = '1';
+      if (el.dataset.btn === 'fire') { this.fireId = t.identifier; this.fireLast = { x: t.clientX, y: t.clientY }; }
       return;
     }
     // touches that begin on other UI (menus, pause button) are not ours
@@ -109,6 +113,10 @@ export class TouchControls {
       this.stickKnob.style.transform = `translate(${dx * STICK_RADIUS}px,${dy * STICK_RADIUS}px)`;
       if (m < DEAD_ZONE) this.move = { x: 0, z: 0 };
       else this.move = { x: dx, z: -dy };
+    } else if (t.identifier === this.fireId) {
+      this.camYaw -= (t.clientX - this.fireLast.x) * CAM_SENS;
+      this.camPitch = Math.max(-0.2, Math.min(1.0, this.camPitch + (t.clientY - this.fireLast.y) * CAM_SENS));
+      this.fireLast = { x: t.clientX, y: t.clientY };
     } else if (t.identifier === this.camId) {
       this.camYaw -= (t.clientX - this.camLast.x) * CAM_SENS;
       this.camPitch = Math.max(-0.2, Math.min(1.0, this.camPitch + (t.clientY - this.camLast.y) * CAM_SENS));
@@ -122,6 +130,7 @@ export class TouchControls {
     } else if (t.identifier === this.camId) {
       this.camId = null;
     }
+    if (t.identifier === this.fireId) this.fireId = null;
     const b = this.held.get(t.identifier);
     if (b) {
       this.held.delete(t.identifier);
@@ -134,19 +143,22 @@ export class TouchControls {
   read(): PlayerInput {
     return {
       moveX: this.move.x, moveZ: this.move.z, camYaw: this.camYaw,
-      hop: this.down('hop'), attack: this.down('attack'), slide: this.down('slide'), grab: this.down('grab'), dog: this.down('dog'),
+      hop: this.down('hop'), attack: this.down('attack'), slide: this.down('slide'), grab: this.down('grab'), dog: this.down('dog'), fire: this.down('fire'),
     };
   }
 
   /** drop every finger, e.g. when the game pauses */
   releaseAll(): void {
-    this.held.clear(); this.stickId = null; this.camId = null; this.move = { x: 0, z: 0 };
+    this.held.clear(); this.stickId = null; this.camId = null; this.fireId = null; this.move = { x: 0, z: 0 };
     this.stickBase.style.display = 'none';
     for (const el of this.els.values()) el.style.opacity = '.62';
   }
 
   /** start a new game looking straight ahead */
   resetCamera(): void { this.camYaw = 0; this.camPitch = 0.35; }
+
+  /** the FIRE button only appears once Hopper has a blaster */
+  setFireVisible(v: boolean): void { const f = this.els.get('fire'); if (f) f.style.display = v ? 'flex' : 'none'; }
 
   setVisible(v: boolean): void { this.layer.style.display = v ? 'block' : 'none'; if (!v) this.releaseAll(); }
 
