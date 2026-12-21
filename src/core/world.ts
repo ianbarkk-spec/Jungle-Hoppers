@@ -1,4 +1,4 @@
-import { createBoss, damageBoss, stepBoss, OLD_SCAR, type BossState } from './boss';
+import { createBoss, damageBoss, scaleBossForPlayers, stepBoss, OLD_SCAR, type BossState } from './boss';
 import { resolveHits, stepAttack, type Target } from './combat';
 import { groundY } from './collision';
 import { createDog, damageDog, stepDog, type DogState } from './dog';
@@ -16,12 +16,14 @@ export type WorldEvent =
   | { type: 'checkpoint'; index: number } | { type: 'bossPhase'; phase: number }
   | { type: 'bossAttack'; kind: 'swipe' | 'pounce' | 'spin' | 'roar' | 'wake' | 'stun'; pos: Vec3 }
   | { type: 'bossDead' } | { type: 'wipe' } | { type: 'voice'; line: string }
-  | { type: 'bark'; playerId: string } | { type: 'fell'; playerId: string };
+  | { type: 'bark'; playerId: string } | { type: 'fell'; playerId: string }
+  | { type: 'wave'; index: number; wave: number } | { type: 'gate'; index: number };
 
 export type WorldSnapshot = {
   time: number; checkpoint: number;
   enemies: EnemyState[]; boss: BossState;
   collected: { glowbugs: boolean[]; relics: boolean[]; hearts: boolean[]; weapons: boolean[] };
+  gates: { open: boolean[]; wave: number[] };
 };
 export type PendingHit = { targetId: string; damage: number; from: Vec3; knockback: Vec3 };
 
@@ -41,6 +43,10 @@ export class World {
   enemies: EnemyState[];
   boss: BossState;
   collected: WorldSnapshot['collected'];
+  /** tiger traps: which are open, and which wave each is on (-1 = not sprung yet) */
+  gates: WorldSnapshot['gates'];
+  private staticSolids: AABB[];
+  private gateT: number[];
   checkpoint = 0;
   time = 0;
   paused = false;
@@ -59,6 +65,10 @@ export class World {
     this.def = def;
     this.authority = opts.authority;
     this.terrain = terrainOf(def);
+    this.staticSolids = this.terrain.solids;
+    this.gates = { open: def.gates.map(() => false), wave: def.gates.map(() => -1) };
+    this.gateT = def.gates.map(() => 0);
+    this.rebuildSolids();
     this.enemies = def.enemies.map((e, i) => createEnemy('e' + i, e.kind, e.pos));
     this.boss = createBoss(def.bossSpawn);
     this.collected = {
@@ -68,6 +78,11 @@ export class World {
     this.pillars = this.terrain.solids.filter(s =>
       s.min.x >= def.bossArena.min.x && s.max.x <= def.bossArena.max.x && s.min.z >= def.bossArena.min.z && s.max.z <= def.bossArena.max.z &&
       s.min.y <= 0.1 && s.max.y - Math.max(s.min.y, 0) >= 3 && s.max.x - s.min.x <= 4 && s.max.z - s.min.z <= 4);
+  }
+
+  /** closed trap barriers are part of the ground you can bump into */
+  private rebuildSolids(): void {
+    this.terrain.solids = [...this.staticSolids, ...this.def.gates.filter((_, i) => !this.gates.open[i]).map(g => g.box)];
   }
 
   private spawnPoint(slot: number): Vec3 {
@@ -132,6 +147,12 @@ export class World {
       case 'revive': if (me && e.playerId === localId && me.mode === 'down') revivePlayer(me); break;
       case 'checkpoint': if (e.index < this.def.checkpoints.length) this.checkpoint = Math.max(this.checkpoint, e.index); break;
       case 'wipe': if (me) this.respawn(me, [...this.players.keys()].indexOf(localId!), true); break;
+      case 'gate':
+        if (e.index < this.gates.open.length && !this.gates.open[e.index]) {
+          this.gates.open[e.index] = true; this.rebuildSolids();
+          if (me && me.mode !== 'down') me.hearts = Math.min(MAX_HEARTS, me.hearts + 1);
+        }
+        break;
       case 'bossAttack': {
         if (e.kind !== 'swipe' && e.kind !== 'pounce') break;
         const d = localId ? this.dogs.get(localId) : undefined;
@@ -215,9 +236,14 @@ export class World {
         if (p && damagePlayer(p, ENEMIES[e.kind].damage)) ev.push({ type: 'hurt', playerId: p.id, amount: ENEMIES[e.kind].damage });
       }
     }
+    // drop animals that have been dead a while, so long fights do not pile up bodies
+    if (this.enemies.length > 40) this.enemies = this.enemies.filter(e => e.ai !== 'dead' || e.t < 4);
+    this.stepGates(dt, players, ev);
     // boss
     const b = this.boss;
+    const wasAsleep = b.ai === 'sleep';
     const r = stepBoss(b, players, dt, def.bossArena, this.pillars);
+    if (wasAsleep && b.ai !== 'sleep' && b.ai !== 'dead' && b.hp === b.maxHp) scaleBossForPlayers(b, players.length);
     for (const id of r.hits) {
       const p = this.players.get(id);
       if (p && damagePlayer(p, r.damage ?? 1)) ev.push({ type: 'hurt', playerId: p.id, amount: r.damage ?? 1 });
@@ -292,10 +318,48 @@ export class World {
           this.boss = createBoss(def.bossSpawn); this.lastBossAI = 'sleep'; this.lastBossPhase = 1;
           this.enemies = this.enemies.filter(e => !e.id.startsWith('s'));
         }
+        // traps that were not finished start again from their first wave
+        this.def.gates.forEach((_, i) => { if (!this.gates.open[i]) { this.gates.wave[i] = -1; this.gateT[i] = 0; } });
+        this.enemies = this.enemies.filter(e => !e.id.startsWith('g'));
         for (const e of this.enemies) if (e.ai !== 'dead') { e.ai = 'idle'; e.targetId = null; e.returning = true; }
         ev.push({ type: 'wipe' });
       }
     } else this.allDownT = 0;
+  }
+
+  private stepGates(dt: number, players: PlayerState[], ev: WorldEvent[]) {
+    this.def.gates.forEach((g, i) => {
+      if (this.gates.open[i]) return;
+      const wave = this.gates.wave[i];
+      const spawn = (n: number) => {
+        this.gates.wave[i] = n; this.gateT[i] = 0;
+        g.waves[n].forEach((s, k) => {
+          const e = createEnemy(`g${i}w${n}n${k}`, s.kind, s.pos);
+          let best: PlayerState | null = null, bd = Infinity;
+          for (const p of players) { if (p.mode === 'down') continue; const d = distXZ(p.pos, e.pos); if (d < bd) { bd = d; best = p; } }
+          if (best) { e.targetId = best.id; e.ai = 'chase'; }
+          this.enemies.push(e);
+        });
+        ev.push({ type: 'wave', index: i, wave: n });
+      };
+      if (wave < 0) {
+        if (g.waves.length === 0) { this.openGate(i, players, ev); return; }
+        if (players.some(p => p.mode !== 'down' && pointInAABB(v3(p.pos.x, p.pos.y + 0.9, p.pos.z), g.zone))) spawn(0);
+        return;
+      }
+      const prefix = `g${i}w${wave}n`;
+      if (this.enemies.some(e => e.id.startsWith(prefix) && e.ai !== 'dead')) { this.gateT[i] = 0; return; }
+      this.gateT[i] += dt;
+      if (this.gateT[i] < 1) return;                       // a breath between waves
+      if (wave + 1 < g.waves.length) spawn(wave + 1); else this.openGate(i, players, ev);
+    });
+  }
+
+  private openGate(i: number, players: PlayerState[], ev: WorldEvent[]) {
+    this.gates.open[i] = true;
+    this.rebuildSolids();
+    for (const p of players) if (p.mode !== 'down') p.hearts = Math.min(MAX_HEARTS, p.hearts + 1); // a heart back for clearing a trap
+    ev.push({ type: 'gate', index: i });
   }
 
   private applyDogDamage(e: WorldEvent, ownerId: string) {
@@ -313,6 +377,7 @@ export class World {
         glowbugs: [...this.collected.glowbugs], relics: [...this.collected.relics],
         hearts: [...this.collected.hearts], weapons: [...this.collected.weapons],
       },
+      gates: { open: [...this.gates.open], wave: [...this.gates.wave] },
     };
   }
 
@@ -322,6 +387,7 @@ export class World {
     this.enemies = s.enemies;
     this.boss = s.boss;
     this.collected = s.collected;
+    if (s.gates.open.length === this.gates.open.length) { this.gates = s.gates; this.rebuildSolids(); }
     if (s.collected.weapons.some(Boolean)) for (const p of this.players.values()) p.weapon = 'stick';
   }
 }

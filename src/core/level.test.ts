@@ -10,7 +10,7 @@ function tiny(): LevelDef {
     water: [], climbables: [], vines: [], checkpoints: [v3(0, 0, 0)], glowbugs: [],
     relics: [v3(1, 1, 0), v3(2, 1, 0), v3(3, 1, 0)], weaponPickups: [], heartPickups: [],
     enemies: [{ kind: 'snake', pos: v3(4, 0, 4) }], bossArena: { min: v3(-10, 0, -10), max: v3(10, 10, 10) },
-    bossSpawn: v3(0, 0, -5), darkZones: [], voiceTriggers: [], props: [],
+    bossSpawn: v3(0, 0, -5), darkZones: [], voiceTriggers: [], props: [], gates: [], hints: [],
   };
 }
 
@@ -50,8 +50,9 @@ describe('level 1', () => {
     expect(level01.glowbugs.length).toBeLessThanOrEqual(160);
     expect(level01.weaponPickups.length).toBe(1);
     expect(level01.heartPickups.length).toBe(3);
-    expect(level01.enemies.length).toBeGreaterThanOrEqual(22);
-    expect(level01.enemies.length).toBeLessThanOrEqual(28);
+    const inTraps = level01.gates.reduce((n, g) => n + g.waves.reduce((m, w) => m + w.length, 0), 0);
+    expect(level01.enemies.length + inTraps).toBeGreaterThanOrEqual(40);
+    expect(level01.enemies.length + inTraps).toBeLessThanOrEqual(60);
     expect(level01.vines.length).toBe(3);
     expect(level01.bossArena.max.x - level01.bossArena.min.x).toBeGreaterThan(20);
   });

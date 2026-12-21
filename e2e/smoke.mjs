@@ -24,6 +24,9 @@ try {
     await page.goto(BASE + '?debug=1');
     await page.getByText('Play Alone').tap();
     await page.waitForFunction(() => window.__jh?.game && window.__jh.world.players.size === 1);
+    check(await page.locator('.story-text').isVisible(), 'the opening story shows first');
+    check(!(await page.locator('[data-btn="hop"]').isVisible()), 'and the controls wait until it is done');
+    await page.getByText('Next').tap(); await page.getByText('Skip').tap();
     await page.waitForTimeout(600);
     const start = await me(page);
     const cdp = await ctx.newCDPSession(page);
@@ -43,7 +46,9 @@ try {
     for (let i = 0; i < 12; i++) { await page.waitForTimeout(50); top = Math.max(top, (await me(page)).y); }
     await touch('touchEnd', []);
     check(top > 0.8, `HOP makes Hopper leave the ground (peak ${top.toFixed(2)} m)`);
-    check(await page.locator('.heart.full').count() === 5, 'HUD shows 5 hearts');
+    await page.waitForTimeout(100);
+    check(await page.locator('.heart.full').count() === (await me(page)).hearts, 'HUD hearts match Hopper\'s hearts');
+    check(await page.evaluate(() => window.__jh.world.gates.wave[0]) >= 0, 'running forward springs the first tiger trap');
     // pause and resume
     await page.locator('.btn.pause').tap();
     check(await page.getByText('Paused').isVisible(), 'pause screen opens');
@@ -97,6 +102,7 @@ try {
     await b.bringToFront();
     await b.waitForFunction(() => window.__jh?.game && window.__jh.world.players.size === 2, null, { timeout: 5000 });
     check(true, 'both devices are in the level with 2 players');
+    await b.getByText('Skip').tap(); await a.bringToFront(); await a.getByText('Skip').tap(); await b.bringToFront();
     const before = await a.locator('.bugs').textContent();
     // the guest walks into a glow-bug (placed there by the test; walking is covered above)
     await b.evaluate(() => { const j = window.__jh; const p = j.world.players.get(j.game.localId); const g = j.world.def.glowbugs[20]; p.pos.x = g.x; p.pos.y = g.y - 0.9; p.pos.z = g.z; p.vel.y = 0; });

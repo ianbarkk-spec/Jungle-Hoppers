@@ -21,6 +21,7 @@ import { showPause } from './ui/pause';
 import { showResults } from './ui/results';
 import { latestOnly } from './ui/attempt';
 import { installRotateCard, onViewportChange } from './ui/rotate';
+import { showStory } from './ui/story';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
@@ -123,7 +124,8 @@ async function boot() {
       onFinished: (r) => {
         controls.setVisible(false);
         const solo = roomCode === '';
-        closeOverlay = showResults(ui, { ...r, canReplay: solo, onReplay: () => { closeOverlay = null; game = null; closeSession(); startSolo(); }, onMenu: () => { closeOverlay = null; toMenu(); } });
+        const results = () => closeOverlay = showResults(ui, { ...r, canReplay: solo, onReplay: () => { closeOverlay = null; game = null; closeSession(); startSolo(); }, onMenu: () => { closeOverlay = null; toMenu(); } });
+        closeOverlay = showStory(ui, s.world?.def.story?.outro ?? [], results, 'Next');
       },
       onEnded: () => {
         controls.setVisible(false); game = null; closeSession();
@@ -131,7 +133,10 @@ async function boot() {
       },
     });
     controls.resetCamera();
-    controls.setVisible(true);
+    // the story so far, over the opening scene; the controls appear when it is done
+    const pages = s.world?.def.story?.intro ?? [];
+    if (pages.length) closeOverlay = showStory(ui, pages, () => { closeOverlay = null; if (game) controls.setVisible(true); });
+    else controls.setVisible(true);
   }
 
   function startSolo() {

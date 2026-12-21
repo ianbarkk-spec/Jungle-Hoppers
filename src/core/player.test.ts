@@ -129,12 +129,44 @@ describe('grabbing and letting go', () => {
 });
 
 describe('forgiving edges', () => {
-  it('running off an edge while charging still hops, with the charge so far', () => {
+  it('the hop starts the instant the button goes down', () => {
+    const t = flat(); const p = createPlayer('a', v3(0, 0, 0)); settle(p, t);
+    stepPlayer(p, inp({ hop: true }), DT, t);
+    expect(p.mode).toBe('air'); expect(p.vel.y).toBeGreaterThan(10);
+  });
+  it('pressing HOP just after running off an edge still hops', () => {
     const t: Terrain = { solids: [{ min: v3(-5, -1, -1), max: v3(5, 0, 50) }], water: [], climbables: [], vines: [] }; // ground ends at z = -1
     const p = createPlayer('a', v3(0, 0, 0)); settle(p, t);
-    let apex = 0;
-    run(p, t, 2, inp({ moveZ: 1, hop: true }), () => { apex = Math.max(apex, p.pos.y); });
-    expect(apex).toBeGreaterThan(1.5); // it hopped rather than dropping off the edge
+    let left = -1, apex = -99, k = 0;
+    run(p, t, 2, NO_INPUT, () => {});
+    for (let i = 0; i < 120; i++) {
+      const off = p.pos.z < -1.36;                       // the whole body is past the edge
+      if (off && left < 0) left = i;
+      stepPlayer(p, inp({ moveZ: 1, hop: left >= 0 && i - left >= 4 && i - left < 30 }), DT, t); k++;
+      if (left >= 0) apex = Math.max(apex, p.pos.y);
+    }
+    expect(left).toBeGreaterThan(0); expect(apex).toBeGreaterThan(1.5);
+  });
+  it('pressing HOP just before landing hops again on touchdown', () => {
+    const t = flat(); const p = createPlayer('a', v3(0, 1.0, 0)); p.mode = 'air';
+    let hops = 0, wasAir = true;
+    for (let i = 0; i < 60; i++) {
+      const nearGround = p.pos.y < 0.35 && p.vel.y < 0;
+      stepPlayer(p, inp({ hop: nearGround && p.pos.y > 0.02 }), DT, t);
+      if (p.mode === 'air' && p.vel.y > 5 && wasAir === false) hops++;
+      wasAir = p.mode === 'air' && p.vel.y > 5;
+    }
+    expect(hops).toBeGreaterThanOrEqual(1);
+  });
+  it('letting go early gives a short hop without a jolt, and vaults or vine throws are never cut short', () => {
+    const t = flat(); const p = createPlayer('a', v3(0, 0, 0)); settle(p, t);
+    stepPlayer(p, inp({ hop: true }), DT, t);
+    run(p, t, 0.1, inp({ hop: true }));
+    const before = p.vel.y; stepPlayer(p, NO_INPUT, DT, t);
+    expect(p.vel.y).toBeLessThan(before - 1); expect(p.vel.y).toBeGreaterThan(0);
+    const q = createPlayer('b', v3(0, 0, 0)); settle(q, t); q.mode = 'air'; q.vel.y = 9; // thrown upward by something else
+    stepPlayer(q, NO_INPUT, DT, t);
+    expect(q.vel.y).toBeGreaterThan(8);
   });
   it('a swimmer can grab roots at the water line and climb out', () => {
     const t: Terrain = {

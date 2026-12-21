@@ -14,7 +14,7 @@ const BRIGHT_FOG = new THREE.Color(0xbfeeea), DARK_FOG = new THREE.Color(0x060a1
 const UNIT = new THREE.BoxGeometry(1, 1, 1);
 const lerpAngle = (a: number, b: number, k: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
-type PlayerView = { rig: HumanRig; anim: Animator; appearance: Appearance; trophies: number; seen: boolean };
+type PlayerView = { rig: HumanRig; anim: Animator; appearance: Appearance; trophies: number; seen: boolean; lastY: number; vy: number; mode: string; squash: number; stretch: number };
 type EnemyView = { c: Creature; kind: string; t: number; lastAI: string };
 type Particle = { m: THREE.Mesh; v: THREE.Vector3; life: number; spin: THREE.Vector3 };
 
@@ -39,6 +39,7 @@ export class View {
   private weapons: THREE.Object3D[] = [];
   private flags: THREE.Mesh[] = [];
   private vines: THREE.Mesh[] = [];
+  private gateMeshes: THREE.Group[] = [];
   private particles: Particle[] = [];
   private dark = 0;
   private shake = 0;
@@ -106,6 +107,23 @@ export class View {
       const tip = ball(4.5, 0.45 / v.length, 4.5, 0x6cc85a, 0, -0.5, 0); m.add(tip);
       this.scene.add(m); this.vines.push(m);
     }
+    // tiger traps: a wall of sharpened stakes with the regime's claw banner
+    for (const gt of def.gates) {
+      const g = new THREE.Group();
+      const w = gt.box.max.x - gt.box.min.x, h = gt.box.max.y - gt.box.min.y, zc = (gt.box.min.z + gt.box.max.z) / 2;
+      const n = Math.max(3, Math.round(w / 0.9));
+      for (let i = 0; i < n; i++) {
+        const x = gt.box.min.x + (i + 0.5) * w / n;
+        const hh = h * (0.8 + ((i * 37) % 10) / 50);
+        g.add(tube(0.13, 0.17, hh, 0x7a4c2a, x, gt.box.min.y + hh / 2, zc));
+        g.add(cone(0.15, 0.5, 0xe8dcc0, x, gt.box.min.y + hh + 0.22, zc));
+      }
+      for (const yy of [0.3, 0.7]) { const bar = tube(0.08, 0.08, w, 0x5a3820, (gt.box.min.x + gt.box.max.x) / 2, gt.box.min.y + h * yy, zc + 0.16); bar.rotation.z = Math.PI / 2; g.add(bar); }
+      const cx = (gt.box.min.x + gt.box.max.x) / 2, by = gt.box.min.y + h * 0.62;
+      g.add(ball(1.5, 1.9, 0.08, 0xb3261e, cx, by, zc + 0.3));
+      for (let i = -1; i <= 1; i++) { const c = ball(0.13, 1.1, 0.1, 0x111111, cx + i * 0.3, by, zc + 0.34); c.rotation.z = 0.28; g.add(c); }
+      this.scene.add(g); this.gateMeshes.push(g);
+    }
     this.boss = buildTiger(2.4, { scar: true });
     this.boss.root.position.set(def.bossSpawn.x, def.bossSpawn.y, def.bossSpawn.z);
     this.scene.add(this.boss.root);
@@ -134,7 +152,7 @@ export class View {
     if (!pv) {
       const ap = this.appearances.get(p.id) ?? { a: { skin: 0, hair: 0, hairColor: 0, coat: this.players.size % 6, body: 1 }, trophies: 0 };
       const rig = buildHuman(ap.a, ap.trophies);
-      pv = { rig, anim: new Animator(this.animFile, rig.bones), appearance: ap.a, trophies: ap.trophies, seen: false };
+      pv = { rig, anim: new Animator(this.animFile, rig.bones), appearance: ap.a, trophies: ap.trophies, seen: false, lastY: p.pos.y, vy: 0, mode: p.mode, squash: 0, stretch: 1 };
       this.scene.add(rig.root);
       this.players.set(p.id, pv);
     }
@@ -152,7 +170,10 @@ export class View {
     // which clip, and where in it
     let clip = p.anim, time = p.animTime;
     if (p.attack) { clip = p.attack.kind; time = p.attack.t / ATTACKS[p.attack.kind].duration * pv.anim.duration(clip); }
-    else if (p.mode === 'ground' && p.charging) { clip = 'hopStart'; time = p.hopCharge / TUNING.hopChargeTime * pv.anim.duration('hopStart'); }
+    else if (p.mode === 'air') {
+      // the airborne pose follows the arc: reaching up on the way up, legs coming down to meet the ground
+      const v0 = 11.8; clip = 'hopAir'; time = Math.max(0, Math.min(1, (v0 - pv.vy) / (2 * v0))) * pv.anim.duration('hopAir');
+    }
     else if (clip === 'slide') { clip = 'idle'; time = 0; }
     else if (clip === 'run') time *= 1.15;
     pv.anim.pose(clip, time, dt);
@@ -164,6 +185,19 @@ export class View {
     hips.rotation.x += (tilt - hips.rotation.x) * kk;
     hips.position.y += (hipY - hips.position.y) * (p.mode === 'slide' || p.mode === 'swim' ? kk : 1);
     r.visible = !(p.invuln > 0 && p.mode !== 'down' && Math.floor(this.time * 14) % 2 === 0);
+    // cartoon squash and stretch, worked out from how the body is actually moving (so teammates get it too)
+    const vyNow = (p.pos.y - pv.lastY) / Math.max(dt, 1e-3); pv.lastY = p.pos.y;
+    if (Math.abs(vyNow) < 40) pv.vy += (vyNow - pv.vy) * Math.min(1, dt * 25);
+    if (pv.mode !== p.mode) {
+      if (p.mode === 'air' && pv.mode === 'ground' && pv.vy > 3) this.burst({ x: p.pos.x, y: p.pos.y - 0.3, z: p.pos.z }, 0xf3ecd8, 5, 0.13, 2.4);
+      if (p.mode === 'ground' && pv.mode === 'air') { pv.squash = Math.min(1, Math.max(0.25, -pv.vy / 13)); this.burst({ x: p.pos.x, y: p.pos.y - 0.3, z: p.pos.z }, 0xf3ecd8, 4 + Math.round(pv.squash * 5), 0.13, 2 + pv.squash * 2); }
+      pv.mode = p.mode;
+    }
+    pv.squash = Math.max(0, pv.squash - dt * 5.5);
+    const want = p.mode === 'air' ? 1 + Math.max(-0.08, Math.min(0.14, pv.vy * 0.013)) : 1 - 0.24 * pv.squash;
+    pv.stretch += (want - pv.stretch) * Math.min(1, dt * 22);
+    const wide = 1 / Math.sqrt(pv.stretch);
+    r.scale.set(wide, pv.stretch, wide);
   }
 
   private enemyGait(e: EnemyState): Gait {
@@ -191,6 +225,8 @@ export class View {
       case 'relic': { const p = this.def.relics[e.index]; if (p) this.burst(p, 0xffc93c, 14, 0.14, 4); break; }
       case 'heart': { const p = this.def.heartPickups[e.index]; if (p) this.burst(p, 0xff3b4e, 8, 0.1, 3); break; }
       case 'hurt': this.shake = Math.max(this.shake, 0.35); break;
+      case 'gate': { const gt = this.def.gates[e.index]; if (gt) for (let k = 0; k < 5; k++) this.burst({ x: gt.box.min.x + (gt.box.max.x - gt.box.min.x) * (k + 0.5) / 5, y: gt.box.min.y + 1.5, z: gt.box.min.z }, 0x7a4c2a, 6, 0.22, 6); break; }
+      case 'wave': this.shake = Math.max(this.shake, 0.25); break;
       case 'bossAttack': if (e.kind === 'pounce' || e.kind === 'stun') { this.shake = Math.max(this.shake, 0.6); this.burst(e.pos, 0x7a5636, 16, 0.25, 7); } else if (e.kind === 'roar') this.shake = Math.max(this.shake, 0.4); break;
       case 'bossDead': this.burst(this.boss.root.position, 0xe6801f, 30, 0.35, 9); break;
     }
@@ -273,6 +309,7 @@ export class View {
     this.relics.forEach((g, i) => { g.visible = !world.collected.relics[i] && near(this.def.relics[i].x, this.def.relics[i].z); g.rotation.y = this.time * 1.5; g.position.y = this.def.relics[i].y + Math.sin(this.time * 2) * 0.1; });
     this.hearts.forEach((g, i) => { g.visible = !world.collected.hearts[i]; g.rotation.y = this.time * 2; });
     this.weapons.forEach((g, i) => { g.visible = !world.collected.weapons[i]; g.rotation.y = this.time * 1.2; });
+    this.gateMeshes.forEach((g, i) => { g.visible = !world.gates.open[i]; });
     this.flags.forEach((f, i) => { f.material = world.checkpoint >= i + 1 ? mat(0x4fe36a, true) : mat(0x9a3030); });
 
     // vines hang straight, or follow the hands of whoever is swinging on them

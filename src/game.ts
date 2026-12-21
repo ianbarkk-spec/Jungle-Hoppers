@@ -2,7 +2,6 @@
 import { music } from './audio/music';
 import { sfx } from './audio/sfx';
 import { voice } from './audio/voice';
-import { OLD_SCAR } from './core/boss';
 import { MAX_HEARTS } from './core/health';
 import type { PlayerMode } from './core/player';
 import { applyLevelResult, type SaveData } from './core/save';
@@ -19,17 +18,6 @@ export type GameHooks = {
   onFinished(result: { bugs: number; relics: boolean[]; newMove: boolean }): void;
   onEnded(reason: 'host-left' | 'refused'): void;
 };
-
-const HINTS: { z: number; text: string }[] = [
-  { z: 11, text: 'Drag on the left to move. Drag on the right to look around.' },
-  { z: -17, text: 'Tap HOP to hop. Hold it longer to hop higher.' },
-  { z: -60, text: 'In water: HOP swims up, SLIDE dives down.' },
-  { z: -87, text: 'Hop onto the roots to climb. Push up to go higher.' },
-  { z: -108, text: 'Hop to a vine to swing. Press HOP to let go.' },
-  { z: -141, text: 'Run at the fallen tree and press SLIDE.' },
-  { z: -161, text: 'Press DOG to send your dog at the nearest animal.' },
-  { z: -236, text: 'He cannot see on his left. When he crouches, get away or hop!' },
-];
 
 export class Game {
   readonly hud: Hud;
@@ -104,13 +92,14 @@ export class Game {
     const mates = [...this.world.players.values()].filter(p => p.id !== this.localId);
     this.hud.setTeam(mates.map(p => ({ name: 'Hopper ' + (this.session.roster.findIndex(r => r.id === p.id) + 1), hearts: p.hearts, down: p.mode === 'down' })));
     const b = this.world.boss;
-    this.hud.setBoss(b.ai === 'sleep' || b.ai === 'dead' ? null : b.hp / OLD_SCAR.hp);
+    this.hud.setBoss(b.ai === 'sleep' || b.ai === 'dead' ? null : b.hp / b.maxHp);
     if (!(s instanceof GuestSession && s.state === 'paused')) {
       if (me.mode === 'down') this.hud.setPrompt(mates.length ? 'You are down! A friend or your dog can help you up.' : 'You are down! If no animal is near, your dog will help you up.');
       else if (mates.some(p => p.mode === 'down' && dist(p.pos, me.pos) < 3)) this.hud.setPrompt('Stand close and hold GRAB to help your friend up');
       else this.hud.setPrompt(null);
     }
-    while (this.hint < HINTS.length && me.pos.z < HINTS[this.hint].z) { this.hud.toast(HINTS[this.hint].text, 4500); this.hint++; }
+    const hints = this.world.def.hints;
+    while (this.hint < hints.length && me.pos.z < hints[this.hint].z) { this.hud.toast(hints[this.hint].text, 4500); this.hint++; }
 
     // music follows the danger
     let near = 0;
@@ -153,6 +142,8 @@ export class Game {
       case 'bark': sfx.play('bark'); break;
       case 'voice': voice.say(e.line); break;
       case 'wipe': this.hud.toast('Back to the checkpoint'); break;
+      case 'wave': sfx.play('growl'); this.hud.toast(e.wave === 0 ? 'A tiger trap! Beat them all to open the way.' : 'More are coming!', 3200); break;
+      case 'gate': sfx.play('win'); this.hud.toast('The way is open!  +1 heart', 3000); break;
       case 'bossAttack':
         if (e.kind === 'roar' || e.kind === 'wake') sfx.play('roar'); else if (e.kind === 'swipe' || e.kind === 'spin') sfx.play('growl'); else sfx.play('land');
         if (e.kind === 'stun') this.hud.toast('He hit the rock! Get him!');

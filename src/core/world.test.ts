@@ -14,7 +14,7 @@ function lvl(): LevelDef {
     weaponPickups: [{ pos: v3(-3, 0.6, 0), weapon: 'stick' }], heartPickups: [v3(0, 0.8, 4)],
     enemies: [{ kind: 'snake', pos: v3(30, 0, 30) }],
     bossArena: { min: v3(-20, -1, -55), max: v3(20, 20, -25) }, bossSpawn: v3(0, 0, -50),
-    darkZones: [], voiceTriggers: [{ zone: { min: v3(-2, -1, -2), max: v3(2, 5, 2) }, line: 'Where am I.' }], props: [],
+    darkZones: [], voiceTriggers: [{ zone: { min: v3(-2, -1, -2), max: v3(2, 5, 2) }, line: 'Where am I.' }], props: [], gates: [], hints: [],
   };
 }
 const inp = (o: Partial<PlayerInput>): PlayerInput => ({ ...NO_INPUT, ...o });

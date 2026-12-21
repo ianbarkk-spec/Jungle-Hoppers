@@ -14,7 +14,14 @@ export type LevelDef = {
   darkZones: AABB[]; voiceTriggers: { zone: AABB; line: string }[];
   /** decoration only, never collides */
   props: { kind: PropKind; pos: Vec3; yaw?: number; scale?: number }[];
+  /** tiger traps: a barrier across the path that only opens once every wave in its zone is beaten */
+  gates: Gate[];
+  /** tips shown once, when a player first gets this far along -Z */
+  hints: { z: number; text: string }[];
+  /** story pages shown before the level and after its boss */
+  story?: { intro: string[]; outro: string[] };
 };
+export type Gate = { box: AABB; zone: AABB; waves: { kind: EnemyKind; pos: Vec3 }[][] };
 
 export function terrainOf(def: LevelDef): Terrain {
   return {
@@ -45,5 +52,11 @@ export function validateLevel(def: LevelDef): string[] {
     if (b.min.x >= b.max.x || b.min.y >= b.max.y || b.min.z >= b.max.z) { errs.push('a block has zero or negative size'); break; }
   }
   def.vines.forEach((vn, i) => { if (vn.length <= 0) errs.push(`vine ${i} has no length`); });
+  def.gates.forEach((g, i) => {
+    if (g.waves.length === 0 || g.waves.some(w => w.length === 0)) errs.push(`trap ${i} has an empty wave`);
+    for (const w of g.waves) for (const e of w) {
+      if (groundY(v3(e.pos.x, e.pos.y + 0.5, e.pos.z), solids) === -Infinity) errs.push(`trap ${i} has a ${e.kind} with no ground under it`);
+    }
+  });
   return errs;
 }

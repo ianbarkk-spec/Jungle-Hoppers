@@ -83,3 +83,19 @@ describe('joining', () => {
     a.cancel(); expect(second()).toBe(false);
   });
 });
+
+import { showStory } from './story';
+describe('story pages', () => {
+  it('shows one page at a time, then calls done; Skip jumps to the end', () => {
+    const root = document.createElement('div'); document.body.appendChild(root);
+    let done = 0;
+    showStory(root, ['one', 'two', 'three'], () => done++);
+    const text = () => root.querySelector('.story-text')!.textContent;
+    const tap = (label: string) => ([...root.querySelectorAll('button')].find(b => b.textContent === label) as HTMLButtonElement).click();
+    expect(text()).toBe('one'); tap('Next'); expect(text()).toBe('two'); tap('Next'); expect(text()).toBe('three');
+    expect(root.querySelector('.story-count')!.textContent).toBe('3 / 3');
+    tap('Go!'); expect(done).toBe(1); expect(root.querySelector('.story')).toBeNull();
+    showStory(root, ['a', 'b'], () => done++); tap('Skip'); expect(done).toBe(2);
+    showStory(root, [], () => done++); expect(done).toBe(3);
+  });
+});

@@ -4,7 +4,7 @@ import { clamp, distXZ, pointInAABB, v3, type AABB, type Vec3 } from './types';
 
 export type BossAI = 'sleep' | 'stalk' | 'swipeWindup' | 'swipe' | 'pounceWindup' | 'pounce' | 'spinWindup' | 'spin' | 'roar' | 'stunned' | 'dead';
 export type BossState = {
-  pos: Vec3; yaw: number; hp: number; phase: 1 | 2 | 3;
+  pos: Vec3; yaw: number; hp: number; maxHp: number; phase: 1 | 2 | 3;
   ai: BossAI; t: number; targetId: string | null;
   cooldown: number; aim: Vec3; from: Vec3; dur: number; roared: number; hurtT: number; hitCd: number; campT: number;
 };
@@ -15,7 +15,13 @@ export const OLD_SCAR = {
 } as const;
 
 export function createBoss(pos: Vec3): BossState {
-  return { pos: { ...pos }, yaw: 0, hp: OLD_SCAR.hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0, hitCd: 0, campT: 0 };
+  return { pos: { ...pos }, yaw: 0, hp: OLD_SCAR.hp, maxHp: OLD_SCAR.hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0, hitCd: 0, campT: 0 };
+}
+
+/** more players, more health: half again per extra player, so a team cannot simply mob him */
+export function scaleBossForPlayers(b: BossState, players: number): void {
+  b.maxHp = Math.round(OLD_SCAR.hp * (1 + 0.5 * (Math.max(1, players) - 1)));
+  b.hp = b.maxHp;
 }
 
 /** his left is +X when he faces +Z */
@@ -33,7 +39,7 @@ export function damageBoss(b: BossState, amount: number, from: Vec3): number {
   b.hurtT = 0.2;
   if (b.ai === 'sleep') { b.ai = 'stalk'; b.cooldown = 0.5; }
   if (b.hp <= 0) { b.hp = 0; b.ai = 'dead'; b.t = 0; b.pos.y = 0; return dealt; }
-  b.phase = b.hp <= OLD_SCAR.phase3 ? 3 : b.hp <= OLD_SCAR.phase2 ? 2 : 1;
+  b.phase = b.hp <= b.maxHp / 3 ? 3 : b.hp <= b.maxHp * 2 / 3 ? 2 : 1;
   return dealt;
 }
 

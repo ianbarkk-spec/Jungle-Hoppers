@@ -12,13 +12,14 @@ export type PlayerState = {
   // bookkeeping
   hopHeld: boolean; slideHeld: boolean; attackHeld: boolean; attackHoldT: number; comboT: number;
   attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number; grabbing: boolean; dogHeld: boolean; vaultT: number; surfaceT: number;
+  hopBuf: number; coyote: number; hopActive: boolean; hopY: number; landHard: number;
 };
 
 export const TUNING = {
   run: 6, gravity: 25, hopMin: 1.2, hopMax: 2.8, hopChargeTime: 0.6,
   slideSpeed: 9, slideTime: 0.6, swim: 3.5, climb: 2.5, maxDt: 0.05,
   halfExtents: v3(0.35, 0.9, 0.35),
-  accel: 40, airAccel: 18, stepHeight: 0.45, height: 1.8, vineGrab: 1.5, vineThrow: 8.5, vineThrowUp: 6.5, swimHop: 2.0,
+  accel: 40, airAccel: 22, hopBuffer: 0.12, coyote: 0.1, stepHeight: 0.45, height: 1.8, vineGrab: 1.5, vineThrow: 8.5, vineThrowUp: 6.5, swimHop: 2.0,
 } as const;
 
 const SLIDE_HALF = v3(0.35, 0.45, 0.35);
@@ -29,6 +30,7 @@ export function createPlayer(id: string, spawn: Vec3): PlayerState {
     weapon: 'fists', anim: 'idle', animTime: 0, swingVine: -1, checkpoint: 0,
     hopHeld: false, slideHeld: false, attackHeld: false, attackHoldT: 0, comboT: 0, attackQueued: false, attackComboNext: 0,
     charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0, grabbing: false, dogHeld: false, vaultT: 0, surfaceT: 0,
+    hopBuf: 0, coyote: 0, hopActive: false, hopY: 0, landHard: 0,
   };
 }
 
@@ -219,32 +221,37 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
   const onGround = p.mode === 'ground';
   let speed = TUNING.run;
   if (attacking) speed *= 0.3;
-  if (p.charging) speed *= 0.5;
   p.vaultT = Math.max(0, p.vaultT - dt);
   if (p.vaultT <= 0 || onGround) {
     approach(p, w.x * w.mag * speed, w.z * w.mag * speed, onGround ? TUNING.accel : TUNING.airAccel, dt);
     if (w.mag > 0.1 && !attacking) p.yaw = Math.atan2(w.x, w.z);
   }
 
-  if (onGround) {
-    if (hopPressed) { p.charging = true; p.hopCharge = 0; }
-    if (p.charging) {
-      p.hopCharge = Math.min(TUNING.hopChargeTime, p.hopCharge + dt);
-      if (hopReleased || !input.hop || p.hopCharge >= TUNING.hopChargeTime) {
-        const k = p.hopCharge / TUNING.hopChargeTime;
-        p.vel.y = hopVelocity(TUNING.hopMin + (TUNING.hopMax - TUNING.hopMin) * k);
-        p.mode = 'air'; p.charging = false; p.hopCharge = 0;
-      }
+  // ---- the hop: instant on press, higher the longer the button is held
+  // Forgiving on both sides: a press up to 0.12 s before landing still hops on touchdown,
+  // and a press up to 0.1 s after running off an edge still counts.
+  p.hopBuf = hopPressed ? TUNING.hopBuffer : Math.max(0, p.hopBuf - dt);
+  p.coyote = onGround ? TUNING.coyote : Math.max(0, p.coyote - dt);
+  if (p.hopBuf > 0 && p.coyote > 0) {
+    p.vel.y = hopVelocity(TUNING.hopMax);
+    p.mode = 'air'; p.hopBuf = 0; p.coyote = 0;
+    p.hopActive = true; p.hopY = p.pos.y; p.landT = 0;
+  }
+  if (p.hopActive) {
+    if (p.vel.y <= 0 || p.mode !== 'air') p.hopActive = false;
+    else if (!input.hop) {
+      // let go early: ease off to a short hop (never below the minimum height, never a hard stop)
+      const risen = p.pos.y - p.hopY;
+      p.vel.y = Math.min(p.vel.y, risen < TUNING.hopMin ? hopVelocity(TUNING.hopMin - risen) : p.vel.y * 0.5);
+      p.hopActive = false;
     }
-    if (p.mode === 'ground' && slidePressed) {
-      p.attack = null; p.attackQueued = false; // a slide is the dodge: it cancels a swing
-      p.mode = 'slide'; p.slideT = TUNING.slideTime; p.charging = false; p.hopCharge = 0;
-      if (w.mag > 0.1) p.yaw = Math.atan2(w.x, w.z);
-      setAnim(p, 'slide', dt);
-      return;
-    }
-  } else {
-    p.charging = false; p.hopCharge = 0;
+  }
+  if (p.mode === 'ground' && slidePressed) {
+    p.attack = null; p.attackQueued = false; // a slide is the dodge: it cancels a swing
+    p.mode = 'slide'; p.slideT = TUNING.slideTime;
+    if (w.mag > 0.1) p.yaw = Math.atan2(w.x, w.z);
+    setAnim(p, 'slide', dt);
+    return;
   }
 
   // grabs
@@ -288,21 +295,15 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
   if (r.hitCeiling && p.vel.y > 0) p.vel.y = 0;
   if (r.onGround && p.vel.y <= 0) {
     p.vel.y = 0;
-    if (wasAir) { p.mode = 'ground'; if (fallSpeed < -6) p.landT = 0.25; }
+    if (wasAir) { p.mode = 'ground'; p.hopActive = false; p.landT = fallSpeed < -4 ? 0.22 : 0.1; p.landHard = Math.min(1, -fallSpeed / 14); }
   } else if (!r.onGround && p.mode === 'ground') {
-    if (p.charging) {
-      // ran off an edge while charging: hop anyway with the charge so far, rather than dropping
-      const k = p.hopCharge / TUNING.hopChargeTime;
-      p.vel.y = hopVelocity(TUNING.hopMin + (TUNING.hopMax - TUNING.hopMin) * k);
-      p.mode = 'air'; p.charging = false; p.hopCharge = 0;
-    } else if (p.vel.y < -1.5) p.mode = 'air'; // walked off an edge (stair-sized drops are absorbed next frame)
+    if (p.vel.y < -1.5) p.mode = 'air'; // walked off an edge (stair-sized drops are absorbed next frame)
   }
 
   if (p.attack) setAnim(p, p.attack.kind, dt);
   else if (p.hurtT > 0) setAnim(p, 'hurt', dt);
   else if (p.mode === 'air') setAnim(p, 'hopAir', dt);
-  else if (p.charging) setAnim(p, 'hopStart', dt);
-  else if (p.landT > 0) setAnim(p, 'land', dt);
+  else if (p.landT > 0 && Math.hypot(p.vel.x, p.vel.z) < 2.5) setAnim(p, 'land', dt);   // on the run, landing flows straight back into the stride
   else {
     const hs = Math.hypot(p.vel.x, p.vel.z);
     setAnim(p, hs > 3.5 ? 'run' : hs > 0.3 ? 'walk' : 'idle', dt);

@@ -11,9 +11,10 @@ const DT = 1 / 60;
 const fwd = (o: Partial<PlayerInput> = {}): PlayerInput => ({ ...NO_INPUT, moveZ: 1, ...o });
 
 function makeWorld(withEnemies = false) {
-  const w = new World(level01, { authority: true });
+  // the robot tests the path, not the fighting: traps with no waves open by themselves
+  const def = withEnemies ? level01 : { ...level01, enemies: [], gates: level01.gates.map(g => ({ ...g, waves: [] })) };
+  const w = new World(def, { authority: true });
   w.addPlayer('bot');
-  if (!withEnemies) w.enemies = [];
   return { w, p: w.players.get('bot')! };
 }
 /** step until `done` is true; fails the test if it takes longer than `max` seconds */
@@ -44,8 +45,8 @@ describe('Level 1 can be finished', () => {
     total += drive(w, p, hopAt(-33.2, 0.12), q => q.pos.z < -37.3 && q.mode === 'ground', 5, 'second gap');
     // stop in front of the tall log, charge fully, hop over
     total += drive(w, p, q => (q.pos.z > -39 ? fwd() : NO_INPUT), q => q.pos.z <= -39 && Math.hypot(q.vel.x, q.vel.z) < 0.1, 5, 'walk up to the tall log');
-    total += drive(w, p, (_q, t) => ({ ...NO_INPUT, hop: t < 0.7, moveZ: t > 0.62 ? 1 : 0 }), q => q.pos.y > 2.1 && q.mode === 'ground', 5, 'charged hop onto the tall log');
-    total += drive(w, p, hopAt(-41.4, 0.7), q => q.pos.z < -48.3 && q.mode === 'ground', 6, 'wide gap from the log (charged hop)');
+    total += drive(w, p, (_q, t) => ({ ...NO_INPUT, hop: t > 0.05 && t < 0.8, moveZ: t > 0.15 ? 1 : 0 }), q => q.pos.y > 2.1 && q.mode === 'ground', 5, 'big hop onto the tall log');
+    total += drive(w, p, hopAt(-42.1, 0.7), q => q.pos.z < -48.3 && q.mode === 'ground', 6, 'wide gap from the log (charged hop)');
     total += drive(w, p, hopAt(-53.2, 0.05), q => q.pos.z < -57 && q.mode === 'ground', 5, 'last gap');
     expect(w.checkpoint).toBeGreaterThanOrEqual(1);
     total += drive(w, p, () => fwd(), q => q.mode === 'swim', 8, 'walk into the creek');
@@ -94,7 +95,7 @@ describe('Level 1 can be finished', () => {
     p.pos = { x: -30, y: 0, z: -197 }; p.vel = { x: 0, y: 0, z: 0 }; p.mode = 'air';
     const charged = (targetY: number, what: string) => {
       drive(w, p, () => NO_INPUT, q => q.mode === 'ground', 2, 'settle');
-      drive(w, p, (_q, t) => ({ ...NO_INPUT, hop: t < 0.7, moveZ: t > 0.6 ? 1 : 0 }), q => q.mode === 'ground' && q.pos.y > targetY, 5, what);
+      drive(w, p, (_q, t) => ({ ...NO_INPUT, hop: t > 0.05 && t < 0.8, moveZ: t > 0.15 ? 1 : 0 }), q => q.mode === 'ground' && q.pos.y > targetY, 5, what);
     };
     drive(w, p, () => fwd(), q => q.pos.z <= -199.2 || Math.hypot(q.vel.x, q.vel.z) < 0.05 && q.pos.z < -198, 3, 'walk to the first rock');
     charged(1.3, 'hop onto rock 1'); drive(w, p, () => fwd(), q => q.pos.z < -203.5, 3, 'cross rock 1');

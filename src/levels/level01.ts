@@ -1,5 +1,5 @@
 // Level 1 — Jungle Edge. The path runs "forward" along -Z.
-import type { Block, LevelDef, Mat, PropKind } from '../core/level';
+import type { Block, Gate, LevelDef, Mat, PropKind } from '../core/level';
 import type { Vine } from '../core/player';
 import { v3, type AABB, type Vec3 } from '../core/types';
 
@@ -11,6 +11,14 @@ const glowbugs: Vec3[] = [];
 const enemies: LevelDef['enemies'] = [];
 const props: LevelDef['props'] = [];
 const darkZones: AABB[] = [];
+const gates: Gate[] = [];
+type W = [LevelDef['enemies'][number]['kind'], number, number][];
+/** a tiger trap: a barrier at z = zBar across |x| < half, sprung by entering the zone in front of it */
+const trap = (half: number, zBar: number, zFrom: number, y: number, waves: W[]) => gates.push({
+  box: { min: v3(-half, y, zBar - 0.6), max: v3(half, y + 5, zBar) },
+  zone: { min: v3(-half, y - 1, zBar), max: v3(half, y + 8, zFrom) },
+  waves: waves.map(w => w.map(([kind, x, z]) => ({ kind, pos: v3(x, y, z) }))),
+});
 
 const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, mat: Mat, solid = true) => {
   blocks.push({ min: v3(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)), max: v3(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)), mat, ...(solid ? {} : { solid: false }) });
@@ -94,7 +102,6 @@ box(-2.2, 0.0, -96.001, 2.2, CLIFF, -95.9, 'wood', false);   // roots drawn on t
 walls(-96, -112, 14, CLIFF);
 bugLine(v3(0, 1.5, -95.5), v3(0, CLIFF - 0.5, -95.5), 6);
 foe('spider', -7, 0, -92); foe('spider', 7, 0, -93);
-foe('spider', -5, CLIFF, -104); foe('spider', 6, CLIFF, -106);
 tree(-10, -89); tree(10, -90); tree(-9, -103, CLIFF, 5); tree(10, -101, CLIFF, 5);
 bugRing(0, CLIFF + 1, -103, 2.5, 6);
 
@@ -165,7 +172,6 @@ bugRing(14, 1, -214, 2.2, 6); bugRing(-16, 1, -176, 2, 5);
 foe('boar', -12, 0, -172); foe('boar', 12, 0, -184); foe('boar', -6, 0, -204); foe('boar', 15, 0, -218);
 foe('spider', -22, 0, -190); foe('spider', 20, 0, -206); foe('spider', -27, 0, -206);
 foe('snake', 6, 0, -168); foe('snake', -18, 0, -222); foe('snake', 24, 0, -176);
-foe('tiger', -8, 0, -224); foe('tiger', 9, 0, -226);
 for (let i = 0; i < 14; i++) prop(i % 3 === 0 ? 'mushroom' : i % 3 === 1 ? 'fern' : 'rock', -HX + 4 + rnd() * (HX * 2 - 8), 0, -164 - rnd() * 64, 0.8 + rnd() * 0.8);
 prop('bones', -4, 0, -220); prop('bones', 5, 0, -214); prop('skull', 0, 0, -228);
 
@@ -200,6 +206,29 @@ prop('bones', -5, 0, -262); prop('bones', 6, 0, -266); prop('skull', 0, 0, -278)
   ground(-HX, -182, 22, -198, 0, 'dirt'); ground(32, -182, HX, -198, 0, 'dirt');
 }
 
+// ---------- tiger traps: the regime's patrols. Each must be beaten, wave by wave, before the way opens.
+trap(16, -19.4, -4, 0, [
+  [['snake', -5, -14], ['snake', 5, -15]],
+  [['snake', -7, -12], ['snake', 0, -16], ['snake', 7, -12]],
+]);
+trap(14, -111.2, -98, CLIFF, [
+  [['spider', -6, -104], ['spider', 6, -105]],
+  [['spider', -8, -107], ['spider', 8, -107], ['boar', 0, -109]],
+]);
+trap(HX, -216, -168, 0, [
+  [['boar', -10, -190], ['boar', 10, -196], ['snake', 0, -200]],
+  [['spider', -12, -186], ['spider', 12, -188], ['spider', 0, -206], ['boar', -6, -204]],
+  [['tiger', 0, -208], ['snake', -9, -198], ['snake', 9, -198]],
+]);
+gates.push({
+  box: { min: v3(-3, 0, -233.6), max: v3(3, 4.5, -233) },
+  zone: { min: v3(-HX, -1, -232), max: v3(HX, 8, -217) },
+  waves: [
+    [{ kind: 'tiger', pos: v3(-7, 0, -226) }, { kind: 'tiger', pos: v3(7, 0, -226) }],
+    [{ kind: 'tiger', pos: v3(0, 0, -229) }, { kind: 'spider', pos: v3(-10, 0, -224) }, { kind: 'spider', pos: v3(10, 0, -224) }, { kind: 'boar', pos: v3(0, 0, -221) }],
+  ],
+});
+
 export const level01: LevelDef = {
   id: 1, name: 'Jungle Edge', spawn: v3(0, 0, 6),
   blocks, water, climbables, vines,
@@ -219,5 +248,30 @@ export const level01: LevelDef = {
     { zone: { min: v3(-3, -1, -240), max: v3(3, 6, -233) }, line: 'Tigers.' },
   ],
   props,
+  gates,
+  hints: [
+    { z: 11, text: 'Drag on the left to move. Drag on the right to look around.' },
+    { z: 2, text: 'Tap HIT to punch. Tap it three times for a kick.' },
+    { z: -21, text: 'Tap HOP to hop. Hold it longer to hop higher.' },
+    { z: -60, text: 'In water: HOP swims up, SLIDE dives down.' },
+    { z: -87, text: 'Hop onto the roots to climb. Push up to go higher.' },
+    { z: -112, text: 'Hop to a vine to swing. Press HOP to let go.' },
+    { z: -141, text: 'Run at the fallen tree and press SLIDE. SLIDE also dodges.' },
+    { z: -161, text: 'Press DOG to send your dog at the nearest animal.' },
+    { z: -236, text: 'He cannot see on his left. When he crouches, get away or hop!' },
+  ],
+  story: {
+    intro: [
+      'The storm took the plane down somewhere over the green. When Hopper woke, there was only jungle, a furry coat, and one good dog.',
+      'This jungle has a ruler. They call him CLAWDOLF, the Tiger Tyrant. His striped soldiers march under the mark of the claw, and every animal bows or runs.',
+      'There are twenty-two lands between here and the Tyrant’s hall. Each one is held by a giant tiger who answers to him.',
+      'The first is the Jungle Edge. Its keeper is a one-eyed brute the monkeys call Old Scar. Stay close, girl.',
+    ],
+    outro: [
+      'Old Scar is down. On his collar: a brass tag stamped with a claw, and words scratched in tiger-script.',
+      '“EDGE PATROL. REPORT ALL STRANGERS TO THE TYRANT.”  So they know someone is here now.',
+      'Far off, across the swamp, war drums begin to answer. The Claw Legion is awake.',
+    ],
+  },
 };
 export const LEVEL01_PILLARS = PILLARS;

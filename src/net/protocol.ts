@@ -39,7 +39,7 @@ const ATK = ['punch1', 'punch2', 'kick', 'heavy', 'stickSwing', 'stickHeavy'];
 const KINDS = ['snake', 'spider', 'boar', 'tiger'];
 const E_AI = ['idle', 'chase', 'windup', 'strike', 'recover', 'dead'];
 const B_AI = ['sleep', 'stalk', 'swipeWindup', 'swipe', 'pounceWindup', 'pounce', 'spinWindup', 'spin', 'roar', 'stunned', 'dead'];
-const EVENTS = ['glowbug', 'relic', 'weapon', 'heart', 'hurt', 'down', 'revive', 'enemyHit', 'enemyDead', 'checkpoint', 'bossPhase', 'bossAttack', 'bossDead', 'wipe', 'voice', 'bark', 'fell'];
+const EVENTS = ['glowbug', 'relic', 'weapon', 'heart', 'hurt', 'down', 'revive', 'enemyHit', 'enemyDead', 'checkpoint', 'bossPhase', 'bossAttack', 'bossDead', 'wipe', 'voice', 'bark', 'fell', 'wave', 'gate'];
 
 function appearance(x: unknown): boolean {
   return obj(x) && ['skin', 'hair', 'hairColor', 'coat', 'body'].every(k => num(x[k]) && Number.isInteger(x[k]) && (x[k] as number) >= 0 && (x[k] as number) < 100);
@@ -60,8 +60,10 @@ function snapshot(s: unknown): boolean {
       !E_AI.includes(e.ai as string) || !num(e.t) || !(e.targetId === null || str(e.targetId, 16)) || !bool(e.returning) || !num(e.hurtT)) return false;
   }
   const b = s.boss;
-  if (!obj(b) || !vec(b.pos) || !vec(b.aim) || !vec(b.from) || !num(b.yaw) || !num(b.hp) || ![1, 2, 3].includes(b.phase as number) ||
+  if (!obj(b) || !vec(b.pos) || !vec(b.aim) || !vec(b.from) || !num(b.yaw) || !num(b.hp) || !num(b.maxHp) || b.maxHp <= 0 || ![1, 2, 3].includes(b.phase as number) ||
     !B_AI.includes(b.ai as string) || !num(b.t) || !num(b.cooldown) || !num(b.dur) || !num(b.roared) || !num(b.hurtT) || !num(b.hitCd) || !num(b.campT) || !(b.targetId === null || str(b.targetId, 16))) return false;
+  const gt = s.gates;
+  if (!obj(gt) || !boolArr(gt.open) || !Array.isArray(gt.wave) || gt.wave.length > 100 || !gt.wave.every(num)) return false;
   const c = s.collected;
   return obj(c) && boolArr(c.glowbugs) && boolArr(c.relics) && boolArr(c.hearts) && boolArr(c.weapons);
 }
@@ -72,7 +74,8 @@ const BOSS_ATTACKS = ['swipe', 'pounce', 'spin', 'roar', 'wake', 'stun'];
 function event(e: unknown): boolean {
   if (!obj(e) || !EVENTS.includes(e.type as string)) return false;
   switch (e.type) {
-    case 'glowbug': case 'relic': case 'checkpoint': return idx(e.index);
+    case 'glowbug': case 'relic': case 'checkpoint': case 'gate': return idx(e.index);
+    case 'wave': return idx(e.index) && idx(e.wave);
     case 'weapon': return pid(e.playerId) && e.weapon === 'stick';
     case 'heart': return pid(e.playerId) && idx(e.index);
     case 'hurt': return pid(e.playerId) && num(e.amount) && e.amount >= 0 && e.amount <= 5;
