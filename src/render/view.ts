@@ -7,7 +7,7 @@ import type { Appearance } from '../core/save';
 import { pointInAABB, type Vec3 } from '../core/types';
 import type { World, WorldEvent } from '../core/world';
 import { Animator, type AnimFile } from './animator';
-import { ball, buildBoar, buildDog, buildHuman, buildSnake, buildSpider, buildTiger, bx, cone, mat, tube, HIP_HEIGHT, type Creature, type Gait, type HumanRig, type QuadRig } from './toon';
+import { ball, buildBoar, buildDog, buildHuman, buildSnake, buildSpider, buildTiger, bx, cone, mat, tube, HIP_HEIGHT, OUTLINE, type Creature, type Gait, type HumanRig, type QuadRig } from './toon';
 import { buildLevel } from './levelBuilder';
 
 const BRIGHT_FOG = new THREE.Color(0xbfeeea), DARK_FOG = new THREE.Color(0x060a12);
@@ -23,7 +23,11 @@ export class View {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
   readonly renderer: THREE.WebGLRenderer;
-  private def: LevelDef;
+  private def!: LevelDef;
+  private levelRoot: THREE.Group | null = null;
+  private pelletsMade = false;
+  private bossScale = 2.4;
+  private bright = new THREE.Color(0xbfeeea);
   private animFile: AnimFile;
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
@@ -32,16 +36,16 @@ export class View {
   private appearances = new Map<string, { a: Appearance; trophies: number }>();
   private dogs = new Map<string, QuadRig>();
   private enemies = new Map<string, EnemyView>();
-  private boss: QuadRig;
+  private boss!: QuadRig;
   private bossT = 0; private bossAI = '';
-  private bugs: THREE.InstancedMesh;
+  private bugs!: THREE.InstancedMesh;
   private relics: THREE.Group[] = [];
   private hearts: THREE.Object3D[] = [];
   private weapons: THREE.Object3D[] = [];
   private flags: THREE.Mesh[] = [];
   private vines: THREE.Mesh[] = [];
   private gateMeshes: THREE.Group[] = [];
-  private pellets: THREE.InstancedMesh;
+  private pellets!: THREE.InstancedMesh;
   private tracers: Tracer[] = [];   // pellets fired by teammates, drawn for show only
   private particles: Particle[] = [];
   private dark = 0;
@@ -49,14 +53,14 @@ export class View {
   private time = 0;
   private camPos = new THREE.Vector3();
   private camReady = false;
-  private solids: { min: Vec3; max: Vec3 }[];
+  private solids: { min: Vec3; max: Vec3 }[] = [];
   private props: THREE.Group[] = [];
   private focus = new THREE.Vector3();
   /** menu and Change Look: bring the camera in close to Hopper */
   closeUp = false;
 
   constructor(canvas: HTMLCanvasElement, def: LevelDef, anim: AnimFile) {
-    this.def = def; this.animFile = anim;
+    this.animFile = anim;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.shadowMap.enabled = true;
@@ -71,27 +75,47 @@ export class View {
     this.sun.shadow.bias = -0.0015;
     this.torch = new THREE.PointLight(0xffe2b8, 0, 16, 1.6);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.torch);
+    this.loadLevel(def);
+    this.resize();
+  }
+
+  /** throw away the current level's scenery and build another */
+  loadLevel(def: LevelDef): void {
+    if (this.levelRoot) {
+      this.levelRoot.removeFromParent();
+      this.levelRoot.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.userData.own || (m as THREE.InstancedMesh).isInstancedMesh)) m.geometry.dispose(); });
+    }
+    for (const pv of this.players.values()) pv.rig.root.removeFromParent();
+    for (const d of this.dogs.values()) d.root.removeFromParent();
+    for (const e of this.enemies.values()) e.c.root.removeFromParent();
+    for (const p of this.particles) p.m.removeFromParent();
+    this.players.clear(); this.dogs.clear(); this.enemies.clear(); this.particles = []; this.tracers = [];
+    this.relics = []; this.hearts = []; this.weapons = []; this.flags = []; this.vines = []; this.gateMeshes = [];
+    this.def = def; this.camReady = false; this.dark = 0; this.bossAI = '';
+    const root = this.levelRoot = new THREE.Group();
+    this.scene.add(root);
+    this.bright.setHex(def.theme?.fog ?? 0xbfeeea);
     const levelGroup = buildLevel(def);
     this.props = levelGroup.userData.props as THREE.Group[];
-    this.scene.add(levelGroup);
+    root.add(levelGroup);
     this.solids = def.blocks.filter(b => b.solid !== false);
 
     // glow-bugs
     this.bugs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe6ff6a, fog: false }), Math.max(1, def.glowbugs.length));
     this.bugs.frustumCulled = false;
-    this.scene.add(this.bugs);
+    root.add(this.bugs);
     // relics: a golden tiger tooth on a little stand
     for (const r of def.relics) {
       const g = new THREE.Group(); g.position.set(r.x, r.y, r.z);
       const tooth = cone(0.17, 0.62, 0xffc93c, 0, 0.2, 0, { glow: true }); tooth.rotation.z = Math.PI + 0.15;
       g.add(tooth, ball(0.34, 0.2, 0.34, 0xffe680, 0, 0.52, 0, { glow: true }), tube(0.24, 0.28, 0.1, 0x9a7422, 0, -0.2, 0));
-      this.scene.add(g); this.relics.push(g);
+      root.add(g); this.relics.push(g);
     }
     for (const h of def.heartPickups) {
       const g = new THREE.Group(); g.position.set(h.x, h.y, h.z);
       const tip = cone(0.2, 0.3, 0xff3b4e, 0, -0.1, 0, { glow: true }); tip.rotation.x = Math.PI; tip.scale.z = 0.2;
       g.add(ball(0.24, 0.24, 0.18, 0xff3b4e, -0.1, 0.1, 0, { glow: true }), ball(0.24, 0.24, 0.18, 0xff3b4e, 0.1, 0.1, 0, { glow: true }), tip);
-      this.scene.add(g); this.hearts.push(g);
+      root.add(g); this.hearts.push(g);
     }
     for (const w of def.weaponPickups) {
       const g = new THREE.Group(); g.position.set(w.pos.x, w.pos.y, w.pos.z);
@@ -102,23 +126,24 @@ export class View {
       } else {
       const s = tube(0.035, 0.045, 1.15, 0x8a5c34, 0, 0.2, 0); s.rotation.z = 0.5; g.add(s, ball(0.7, 0.06, 0.7, 0xfff2a8, 0, -0.45, 0, { glow: true }));
       }
-      this.scene.add(g); this.weapons.push(g);
+      root.add(g); this.weapons.push(g);
     }
     def.checkpoints.forEach((c, i) => {
       if (i === 0) return;
       const g = new THREE.Group(); g.position.set(c.x - 2.2, c.y, c.z);
       g.add(tube(0.08, 0.11, 2.4, 0x7a4c2a, 0, 1.2, 0), ball(0.34, 0.34, 0.34, 0xfff3dc, 0, 2.5, 0));
       const f = ball(0.8, 0.5, 0.06, 0x9a3030, 0.46, 2.0, 0); g.add(f); this.flags.push(f);
-      this.scene.add(g);
+      root.add(g);
     });
     for (const v of def.vines) {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 8), mat(0x4f9a3a)); m.scale.set(0.13, 1, 0.13);
       const tip = ball(4.5, 0.45 / v.length, 4.5, 0x6cc85a, 0, -0.5, 0); m.add(tip);
-      this.scene.add(m); this.vines.push(m);
+      root.add(m); this.vines.push(m);
     }
+    if (!this.pelletsMade) { this.pelletsMade = true;
     this.pellets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }), 160);
     this.pellets.frustumCulled = false; this.pellets.count = 0;
-    this.scene.add(this.pellets);
+    this.scene.add(this.pellets); }
     // tiger traps: a wall of sharpened stakes with the regime's claw banner
     for (const gt of def.gates) {
       const g = new THREE.Group();
@@ -134,13 +159,14 @@ export class View {
       const cx = (gt.box.min.x + gt.box.max.x) / 2, by = gt.box.min.y + h * 0.62;
       g.add(ball(1.5, 1.9, 0.08, 0xb3261e, cx, by, zc + 0.3));
       for (let i = -1; i <= 1; i++) { const c = ball(0.13, 1.1, 0.1, 0x111111, cx + i * 0.3, by, zc + 0.34); c.rotation.z = 0.28; g.add(c); }
-      this.scene.add(g); this.gateMeshes.push(g);
+      root.add(g); this.gateMeshes.push(g);
     }
-    this.boss = buildTiger(2.4, { scar: true });
+    const bc = def.boss;
+    this.bossScale = bc?.scale ?? 2.4;
+    this.boss = buildTiger(this.bossScale, { scar: bc ? bc.scar : true, fur: bc?.fur });
     this.boss.root.position.set(def.bossSpawn.x, def.bossSpawn.y, def.bossSpawn.z);
-    this.scene.add(this.boss.root);
+    root.add(this.boss.root);
     for (const e of this.boss.eyes) (e.material as THREE.MeshBasicMaterial).fog = false;
-    this.resize();
   }
 
   setAppearance(id: string, a: Appearance, trophies = 0): void {
@@ -165,7 +191,7 @@ export class View {
       const ap = this.appearances.get(p.id) ?? { a: { skin: 0, hair: 0, hairColor: 0, coat: this.players.size % 6, body: 1 }, trophies: 0 };
       const rig = buildHuman(ap.a, ap.trophies);
       pv = { rig, anim: new Animator(this.animFile, rig.bones), appearance: ap.a, trophies: ap.trophies, seen: false, lastY: p.pos.y, vy: 0, mode: p.mode, squash: 0, stretch: 1, aim: 0, shots: p.shotsFired };
-      this.scene.add(rig.root);
+      this.levelRoot!.add(rig.root);
       this.players.set(p.id, pv);
     }
     return pv;
@@ -237,6 +263,10 @@ export class View {
     const rig = buildHuman({ skin: 0, hair: 1, hairColor: 0, coat: 0, body: 1 }, 0, true);
     const anim = new Animator(this.animFile, rig.bones);
     rig.setBlaster(true);
+    // there can be a dozen troopers on screen: they go without outlines so a phone can keep up
+    const lines: THREE.Object3D[] = [];
+    rig.root.traverse(o => { if ((o as THREE.Mesh).material === OUTLINE) lines.push(o); });
+    for (const o of lines) o.removeFromParent();
     let aim = 0, last = 0;
     return {
       root: rig.root, eyes: [],
@@ -291,7 +321,7 @@ export class View {
     // dogs
     for (const [id, d] of world.dogs) {
       let rig = this.dogs.get(id);
-      if (!rig) { rig = buildDog(); rig.root.position.set(d.pos.x, d.pos.y, d.pos.z); this.scene.add(rig.root); this.dogs.set(id, rig); }
+      if (!rig) { rig = buildDog(); rig.root.position.set(d.pos.x, d.pos.y, d.pos.z); this.levelRoot!.add(rig.root); this.dogs.set(id, rig); }
       const k = 1 - Math.exp(-dt * 18);
       const moved = Math.hypot(d.pos.x - rig.root.position.x, d.pos.z - rig.root.position.z);
       if (moved > 6) rig.root.position.set(d.pos.x, d.pos.y, d.pos.z);
@@ -312,7 +342,7 @@ export class View {
         for (const eye of c.eyes) { eye.material = (eye.material as THREE.Material).clone(); (eye.material as THREE.MeshBasicMaterial).fog = false; }
         c.root.traverse(o => { o.castShadow = false; });   // small animals skip the shadow pass: it halves their cost
         c.root.position.set(e.pos.x, e.pos.y, e.pos.z); c.root.rotation.y = e.yaw;
-        this.scene.add(c.root);
+        this.levelRoot!.add(c.root);
         ev = { c, kind: e.kind, t: Math.random() * 10, lastAI: e.ai };
         this.enemies.set(e.id, ev);
       }
@@ -339,7 +369,7 @@ export class View {
     const bg: Gait = b.ai === 'sleep' ? 'sit' : b.ai === 'stalk' ? 'walk' : b.ai === 'swipeWindup' || b.ai === 'pounceWindup' || b.ai === 'spinWindup' ? 'crouch'
       : b.ai === 'swipe' || b.ai === 'spin' ? 'swipe' : b.ai === 'pounce' ? 'pounce' : b.ai === 'roar' ? 'roar' : b.ai === 'stunned' ? 'stun' : 'dead';
     this.boss.pose(bg, bg === 'walk' || bg === 'crouch' || bg === 'roar' || bg === 'stun' ? this.time : this.bossT);
-    br.scale.setScalar(2.4 * (b.hurtT > 0 ? 1.05 : 1));
+    br.scale.setScalar(this.bossScale * (b.hurtT > 0 ? 1.05 : 1));
     br.visible = near(b.pos.x, b.pos.z);
 
     // pickups
@@ -433,7 +463,7 @@ export class View {
     this.dark += (targetDark - this.dark) * (1 - Math.exp(-dt * 1.5));
     const k = this.dark;
     const fog = this.scene.fog as THREE.Fog;
-    fog.color.copy(BRIGHT_FOG).lerp(DARK_FOG, k);
+    fog.color.copy(this.bright).lerp(DARK_FOG, k);
     (this.scene.background as THREE.Color).copy(fog.color);
     fog.near = 28 + (5 - 28) * k; fog.far = 95 + (30 - 95) * k;
     this.hemi.intensity = 1.35 + (0.2 - 1.35) * k;

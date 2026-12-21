@@ -1,7 +1,7 @@
 // Jungle Hoppers service worker: keeps the game playable after the first load, even offline.
 // The cache name and file list below are filled in by the build (see vite.config.ts).
-const CACHE = 'jungle-hoppers-bff3f295ba87';
-const FILES = ["./anim/hopper.json","./assets/index-BHKEyXmp.js","./assets/index-CiOAT1xX.css","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./index.html","./manifest.webmanifest","./voice/over.mp3","./voice/stay.mp3","./voice/stick.mp3","./voice/tigers.mp3","./voice/watching.mp3","./voice/where.mp3","./"];
+const CACHE = 'jungle-hoppers-398e60dabec1';
+const FILES = ["./anim/hopper.json","./assets/index-BCMKZqpI.css","./assets/index-C_7jduZ_.js","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./index.html","./manifest.webmanifest","./voice/over.mp3","./voice/stay.mp3","./voice/stick.mp3","./voice/tigers.mp3","./voice/watching.mp3","./voice/where.mp3","./"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

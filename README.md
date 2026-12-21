@@ -3,7 +3,9 @@
 A 3D cartoon action platformer for iPhone and iPad. Hopper, a grown-up in a furry coat, is lost in a
 tiger-ruled jungle with a trained shepherd dog. 1–4 players, each on their own device, in the same room.
 
-This repository currently holds **Level 1 — Jungle Edge**, ending in the boss fight with Old Scar.
+This repository currently holds **Levels 1–4** of 22: Jungle Edge, The Mangrove Front, The Bamboo Road and The Canopy Outpost.
+Level 1 is laid out by hand; later levels are assembled from tested pieces in `src/levels/kit.ts`, and a robot player
+walks every level from start to boss in the test suite.
 
 - Design: `docs/superpowers/specs/2026-12-20-jungle-hoppers-design.md`
 - Build plan for Level 1: `docs/superpowers/plans/2026-12-20-level-1-vertical-slice.md`

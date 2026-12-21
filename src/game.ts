@@ -17,7 +17,7 @@ export type GameHooks = {
   save: SaveData;
   persist(save: SaveData): void;
   onPauseTapped(): void;
-  onFinished(result: { bugs: number; relics: boolean[]; newMove: boolean }): void;
+  onFinished(result: { bugs: number; relics: boolean[]; newMove: boolean; boss: string; level: number }): void;
   onEnded(reason: 'host-left' | 'refused'): void;
   /** called when Hopper gets (or already has) a blaster, so the FIRE button can appear */
   onBlaster(has: boolean): void;
@@ -30,6 +30,7 @@ export class Game {
   readonly isHost: boolean;
   private banked = 0;
   private hadMove: boolean;
+  private rewardId: string;
   private prevMode: PlayerMode = 'air';
   private prevAttack = false;
   private hint = 0;
@@ -44,8 +45,10 @@ export class Game {
     this.isHost = session instanceof HostSession;
     this.world = session.world!;
     this.localId = session.id!;
-    this.hadMove = hooks.save.moves.includes('longLeap');
+    this.rewardId = this.world.def.boss?.rewardId ?? 'longLeap';
+    this.hadMove = hooks.save.trophies.includes(this.world.def.id);
     this.hud = new Hud(uiRoot, () => hooks.onPauseTapped());
+    this.hud.setBossName(this.world.def.boss?.name ?? 'OLD SCAR');
     voice.onSubtitle = (t) => this.hud.subtitle(t);
     music.start('jungle');
     this.rosterSize = session.roster.length;
@@ -65,7 +68,7 @@ export class Game {
   bank(bossBeaten: boolean): void {
     const delta = this.session.bugs - this.banked;
     this.banked = this.session.bugs;
-    this.hooks.save = applyLevelResult(this.hooks.save, { level: this.world.def.id, glowbugs: delta, relics: this.world.collected.relics, bossBeaten, move: 'longLeap' });
+    this.hooks.save = applyLevelResult(this.hooks.save, { level: this.world.def.id, glowbugs: delta, relics: this.world.collected.relics, bossBeaten, move: this.rewardId });
     this.hooks.persist(this.hooks.save);
   }
 
@@ -136,7 +139,7 @@ export class Game {
         const newMove = !this.hadMove;
         this.bank(true);
         this.finish();
-        this.hooks.onFinished({ bugs: this.session.bugs, relics: [...this.world.collected.relics], newMove });
+        this.hooks.onFinished({ bugs: this.session.bugs, relics: [...this.world.collected.relics], newMove, boss: this.world.def.boss?.name ?? 'OLD SCAR', level: this.world.def.id });
       }
     }
   }
@@ -169,8 +172,9 @@ export class Game {
       case 'bossAttack':
         if (e.kind === 'roar' || e.kind === 'wake') sfx.play('roar'); else if (e.kind === 'swipe' || e.kind === 'spin') sfx.play('growl'); else sfx.play('land');
         if (e.kind === 'stun') this.hud.toast('He hit the rock! Get him!');
+        if (e.kind === 'wake') this.hud.toast(this.world.def.boss?.name ?? 'OLD SCAR', 2500);
         break;
-      case 'bossPhase': this.hud.toast(e.phase === 2 ? 'Old Scar is angry!' : 'Old Scar is furious!'); break;
+      case 'bossPhase': this.hud.toast(e.phase === 2 ? 'He is angry now!' : 'He is furious!'); break;
       case 'bossDead': sfx.play('win'); voice.say("It's over."); music.setIntensity(0); this.finishT = 3.2; break;
     }
   }

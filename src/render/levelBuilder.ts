@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Block, LevelDef, Mat } from '../core/level';
 import { ball, cone, limb, mat, ring, tube } from './toon';
 
-const COLORS: Record<Mat, number> = { grass: 0x74c64d, dirt: 0xb9834f, stone: 0x9aa4b8, wood: 0x8f5d36, leaf: 0x3d9c4c, water: 0x44b9e6, dark: 0x1f4a35 };
+const BASE_COLORS: Record<Mat, number> = { grass: 0x74c64d, dirt: 0xb9834f, stone: 0x9aa4b8, wood: 0x8f5d36, leaf: 0x3d9c4c, water: 0x44b9e6, dark: 0x1f4a35 };
 
 let ramp: THREE.DataTexture | null = null;
 function gradient(): THREE.DataTexture {
@@ -59,6 +59,7 @@ type Blob = { x: number; y: number; z: number; r: number; c: THREE.Color; sy: nu
 
 export function buildLevel(def: LevelDef): THREE.Group {
   seed = 777;
+  const COLORS = { ...BASE_COLORS, ...(def.theme?.colors ?? {}) };
   const g = new THREE.Group();
   const solid: THREE.BufferGeometry[] = [];   // ground, rock, wood: casts and takes shadows
   const blobs: Blob[] = [];
@@ -145,6 +146,7 @@ export function buildLevel(def: LevelDef): THREE.Group {
 
   if (solid.length) {
     const mesh = new THREE.Mesh(mergeGeometries(solid.map(s => { s.deleteAttribute('uv'); return s; }), false)!, paintMaterial());
+    mesh.userData.own = true; // this geometry belongs to this level alone and is freed with it
     mesh.receiveShadow = true; mesh.castShadow = true; mesh.frustumCulled = false;
     g.add(mesh);
   }
@@ -171,7 +173,7 @@ export function buildLevel(def: LevelDef): THREE.Group {
 
   const waterMat = new THREE.MeshToonMaterial({ color: COLORS.water, transparent: true, opacity: 0.68, depthWrite: false, gradientMap: gradient() });
   for (const w of def.water) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), waterMat);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), waterMat); m.userData.own = true;
     m.position.set((w.min.x + w.max.x) / 2, (w.min.y + w.max.y) / 2, (w.min.z + w.max.z) / 2);
     m.scale.set(w.max.x - w.min.x - 0.02, w.max.y - w.min.y, w.max.z - w.min.z - 0.02);
     m.renderOrder = 2; m.userData.water = true;
@@ -202,6 +204,13 @@ function buildProp(kind: LevelDef['props'][number]['kind'], x: number, y: number
     case 'mushroom': g.add(tube(0.07, 0.1, 0.42, 0xfff1d6, 0, 0.21, 0), ball(0.7, 0.36, 0.7, 0xe2485a, 0, 0.5, 0), ball(0.14, 0.08, 0.14, 0xffffff, 0.17, 0.64, 0.1), ball(0.11, 0.07, 0.11, 0xffffff, -0.15, 0.62, -0.12), ball(0.1, 0.06, 0.1, 0xffffff, 0, 0.67, -0.02), ball(0.4, 0.05, 0.4, 0x9dffd8, 0, 0.4, 0, { glow: true })); break;
     case 'bones': g.add(boneStick(0.8, 0, 0.07, 0), boneStick(0.55, 0.2, 0.07, 0.3, Math.PI / 2, 1.2)); for (let i = 0; i < 4; i++) { const r = ring(0.2, 0.025, BONE, -0.3 + i * 0.2, 0.2, -0.35); r.rotation.set(0, Math.PI / 2, 0); g.add(r); } break;
     case 'skull': g.add(ball(0.5, 0.44, 0.52, BONE, 0, 0.3, 0), ball(0.32, 0.2, 0.3, BONE, 0, 0.12, 0.2), ball(0.13, 0.15, 0.06, 0x241a14, 0.1, 0.33, 0.23), ball(0.13, 0.15, 0.06, 0x241a14, -0.1, 0.33, 0.23), ball(0.05, 0.07, 0.04, 0x241a14, 0, 0.2, 0.27)); for (const sx of [0.08, -0.08]) { const f = cone(0.03, 0.14, BONE, sx, 0.02, 0.3); f.rotation.x = Math.PI; g.add(f); } break;
+    case 'crate': g.add(ball(1.1, 0.95, 1.1, 0x9a6a3a, 0, 0.42, 0, { line: true }), ball(0.55, 0.55, 0.06, 0xb3261e, 0, 0.45, 0.56), ball(1.16, 0.1, 1.16, 0x6b4423, 0, 0.75, 0), ball(1.16, 0.1, 1.16, 0x6b4423, 0, 0.12, 0)); break;
+    case 'banner': {
+      // the Claw Legion's flag: red cloth, three black claw strokes (an invented emblem)
+      g.add(tube(0.07, 0.09, 5.2, 0x5a3820, 0, 2.6, 0), ball(0.24, 0.24, 0.24, 0xe8dcc0, 0, 5.3, 0), ball(1.5, 2.2, 0.08, 0xb3261e, 0.85, 3.9, 0));
+      for (let i = -1; i <= 1; i++) { const c = ball(0.14, 1.2, 0.1, 0x111111, 0.85 + i * 0.32, 3.9, 0.05); c.rotation.z = 0.28; g.add(c); }
+      break;
+    }
     case 'gate': {
       // two huge curved tusks, a beam of bone with teeth hanging from it, a watching skull and claw marks
       for (const s of [1, -1]) {

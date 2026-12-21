@@ -99,3 +99,19 @@ describe('story pages', () => {
     showStory(root, [], () => done++); expect(done).toBe(3);
   });
 });
+
+import { showLevels } from './levels';
+describe('level map', () => {
+  it('lists every built level, locks the ones not reached yet, and says how many are still to come', () => {
+    const root = document.createElement('div'); document.body.appendChild(root);
+    let picked = 0;
+    showLevels(root, { levels: [{ id: 1, name: 'Jungle Edge', boss: 'OLD SCAR' }, { id: 2, name: 'The Mangrove Front', boss: 'MUDJAW' }, { id: 3, name: 'The Bamboo Road', boss: 'SERGEANT RATTLE' }], unlocked: 2, total: 22, beaten: [1] }, (id) => { picked = id; }, () => {});
+    const cards = [...root.querySelectorAll('.level-card')] as HTMLButtonElement[];
+    expect(cards.length).toBe(3);
+    expect(cards[0].disabled).toBe(false); expect(cards[1].disabled).toBe(false); expect(cards[2].disabled).toBe(true);
+    expect(cards[0].textContent).toContain('Jungle Edge'); expect(cards[0].classList.contains('beaten')).toBe(true);
+    expect(root.textContent).toMatch(/19 more lands/);
+    cards[2].click(); expect(picked).toBe(0);
+    cards[1].click(); expect(picked).toBe(2);
+  });
+});

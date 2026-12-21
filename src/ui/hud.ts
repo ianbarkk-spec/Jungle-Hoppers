@@ -11,6 +11,7 @@ export class Hud {
   private team: HTMLElement;
   private boss: HTMLElement;
   private bossFill: HTMLElement;
+  private bossName: HTMLElement;
   private sub: HTMLElement;
   private prompt: HTMLElement;
   private toastEl: HTMLElement;
@@ -35,7 +36,7 @@ export class Hud {
     const pause = button('II', onPause, 'pause');
     top.append(left, pause);
     this.boss = el('div', 'boss'); this.boss.hidden = true;
-    this.boss.append(el('div', 'boss-name', 'OLD SCAR'));
+    this.bossName = el('div', 'boss-name', 'OLD SCAR'); this.boss.append(this.bossName);
     const bar = el('div', 'bar'); this.bossFill = el('div', 'fill'); bar.appendChild(this.bossFill); this.boss.appendChild(bar);
     this.prompt = el('div', 'prompt'); this.prompt.hidden = true;
     this.toastEl = el('div', 'toast'); this.toastEl.hidden = true;
@@ -56,6 +57,7 @@ export class Hud {
       return d;
     }));
   }
+  setBossName(name: string) { this.bossName.textContent = name; }
   /** fraction of health left, or null to hide the bar */
   setBoss(frac: number | null) {
     this.boss.hidden = frac === null;

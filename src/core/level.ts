@@ -5,7 +5,7 @@ import { pointInAABB, v3, type AABB, type Vec3 } from './types';
 export type Mat = 'grass' | 'dirt' | 'stone' | 'wood' | 'leaf' | 'water' | 'dark';
 export type Block = AABB & { mat: Mat; solid?: boolean };
 export type EnemyKind = 'snake' | 'spider' | 'boar' | 'tiger' | 'soldier';
-export type PropKind = 'bones' | 'bush' | 'fern' | 'rock' | 'mushroom' | 'gate' | 'skull';
+export type PropKind = 'bones' | 'bush' | 'fern' | 'rock' | 'mushroom' | 'gate' | 'skull' | 'crate' | 'banner';
 export type LevelDef = {
   id: number; name: string; spawn: Vec3; blocks: Block[]; water: AABB[];
   climbables: AABB[]; vines: Vine[]; checkpoints: Vec3[]; glowbugs: Vec3[]; relics: [Vec3, Vec3, Vec3];
@@ -18,8 +18,20 @@ export type LevelDef = {
   gates: Gate[];
   /** tips shown once, when a player first gets this far along -Z */
   hints: { z: number; text: string }[];
+  /** the giant tiger at the end; left out, it is Old Scar */
+  boss?: BossCfg;
+  /** colours for this land */
+  theme?: { colors?: Partial<Record<Mat, number>>; fog?: number };
   /** story pages shown before the level and after its boss */
   story?: { intro: string[]; outro: string[] };
+};
+export type BossCfg = {
+  name: string; hp: number; fur: number; scale: number; scar: boolean;
+  /** what answers his roar in phase 2 and in phase 3 */
+  summons: [EnemyKind[], EnemyKind[]];
+  pounceFromStart?: boolean; speed?: number;
+  /** the move earned for beating him: its save id and how it is shown */
+  rewardId: string; reward: string;
 };
 export type Gate = { box: AABB; zone: AABB; waves: { kind: EnemyKind; pos: Vec3 }[][] };
 

@@ -4,7 +4,7 @@ import { clamp, distXZ, pointInAABB, v3, type AABB, type Vec3 } from './types';
 
 export type BossAI = 'sleep' | 'stalk' | 'swipeWindup' | 'swipe' | 'pounceWindup' | 'pounce' | 'spinWindup' | 'spin' | 'roar' | 'stunned' | 'dead';
 export type BossState = {
-  pos: Vec3; yaw: number; hp: number; maxHp: number; phase: 1 | 2 | 3;
+  pos: Vec3; yaw: number; hp: number; maxHp: number; baseHp: number; phase: 1 | 2 | 3;
   ai: BossAI; t: number; targetId: string | null;
   cooldown: number; aim: Vec3; from: Vec3; dur: number; roared: number; hurtT: number; hitCd: number; campT: number;
 };
@@ -14,13 +14,14 @@ export const OLD_SCAR = {
   pounceMin: 5, pounceMax: 14, pounceSpeed: 22, pounceHit: 2.6, stun: 2, roar: 1.2,
 } as const;
 
-export function createBoss(pos: Vec3): BossState {
-  return { pos: { ...pos }, yaw: 0, hp: OLD_SCAR.hp, maxHp: OLD_SCAR.hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0, hitCd: 0, campT: 0 };
+export type BossTuning = { summons?: [EnemyKind[], EnemyKind[]]; pounceFromStart?: boolean; speed?: number };
+export function createBoss(pos: Vec3, hp: number = OLD_SCAR.hp): BossState {
+  return { pos: { ...pos }, yaw: 0, hp, maxHp: hp, baseHp: hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0, hitCd: 0, campT: 0 };
 }
 
 /** more players, more health: half again per extra player, so a team cannot simply mob him */
 export function scaleBossForPlayers(b: BossState, players: number): void {
-  b.maxHp = Math.round(OLD_SCAR.hp * (1 + 0.5 * (Math.max(1, players) - 1)));
+  b.maxHp = Math.round(b.baseHp * (1 + 0.5 * (Math.max(1, players) - 1)));
   b.hp = b.maxHp;
 }
 
@@ -48,7 +49,7 @@ function circleHitsBox(x: number, z: number, r: number, s: AABB): boolean {
   return Math.hypot(x - cx, z - cz) < r;
 }
 
-export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena: AABB, pillars: AABB[] = []):
+export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena: AABB, pillars: AABB[] = [], cfg: BossTuning = {}):
   { hits: string[]; damage?: number; summon?: EnemyKind[] } {
   b.hurtT = Math.max(0, b.hurtT - dt);
   b.hitCd = Math.max(0, b.hitCd - dt);
@@ -82,7 +83,7 @@ export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena
       // his blind left side: he turns at half speed toward anything on his left
       const off = turnToward(target.pos.x, target.pos.z, onLeft(b, target.pos) ? OLD_SCAR.turn / 2 : OLD_SCAR.turn);
       if (td > 3 && off < 1.2) {
-        const sp = (fast ? 4.5 : OLD_SCAR.walk) * dt;
+        const sp = (fast ? 4.5 : OLD_SCAR.walk) * (cfg.speed ?? 1) * dt;
         const nx = b.pos.x + Math.sin(b.yaw) * sp, nz = b.pos.z + Math.cos(b.yaw) * sp;
         if (!pillars.some(s => circleHitsBox(nx, nz, OLD_SCAR.radius, s))) { b.pos.x = nx; b.pos.z = nz; }
         else { // slide round the pillar
@@ -97,7 +98,7 @@ export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena
       if (b.campT >= OLD_SCAR.campTime) { b.campT = 0; b.ai = 'spinWindup'; b.t = OLD_SCAR.spinWindup; return { hits: [] }; }
       if (b.cooldown <= 0) {
         if (td < 4.5 && off < 1.0) { b.ai = 'swipeWindup'; b.t = fast ? 0.5 : OLD_SCAR.swipeWindup; }
-        else if (b.phase >= 2 && td >= OLD_SCAR.pounceMin) {
+        else if ((b.phase >= 2 || cfg.pounceFromStart) && td >= OLD_SCAR.pounceMin) {
           b.ai = 'pounceWindup'; b.t = OLD_SCAR.pounceWindup;
           const k = Math.min(1, OLD_SCAR.pounceMax / td);
           b.aim = v3(
@@ -161,7 +162,8 @@ export function stepBoss(b: BossState, players: PlayerState[], dt: number, arena
       b.t -= dt;
       if (b.t <= 0) {
         b.ai = 'stalk'; b.cooldown = 1.0;
-        return { hits: [], summon: b.phase === 2 ? ['snake', 'snake'] : ['spider', 'spider', 'spider'] };
+        const sm = cfg.summons ?? [['snake', 'snake'], ['spider', 'spider', 'spider']];
+        return { hits: [], summon: b.phase === 2 ? sm[0] : sm[1] };
       }
       return { hits: [] };
     }

@@ -76,7 +76,7 @@ export class World {
     this.gateT = def.gates.map(() => 0);
     this.rebuildSolids();
     this.enemies = def.enemies.map((e, i) => createEnemy('e' + i, e.kind, e.pos));
-    this.boss = createBoss(def.bossSpawn);
+    this.boss = createBoss(def.bossSpawn, def.boss?.hp);
     this.collected = {
       glowbugs: def.glowbugs.map(() => false), relics: def.relics.map(() => false),
       hearts: def.heartPickups.map(() => false), weapons: def.weaponPickups.map(() => false),
@@ -262,7 +262,7 @@ export class World {
     // boss
     const b = this.boss;
     const wasAsleep = b.ai === 'sleep';
-    const r = stepBoss(b, players, dt, def.bossArena, this.pillars);
+    const r = stepBoss(b, players, dt, def.bossArena, this.pillars, def.boss);
     if (wasAsleep && b.ai !== 'sleep' && b.ai !== 'dead' && b.hp === b.maxHp) scaleBossForPlayers(b, players.length);
     for (const id of r.hits) {
       const p = this.players.get(id);
@@ -335,7 +335,7 @@ export class World {
         players.forEach((p, i) => this.respawn(p, i, true));
         for (const d of this.dogs.values()) { const o = this.players.get(d.ownerId); if (o) { d.pos = v3(o.pos.x + 1, o.pos.y, o.pos.z + 1); d.ai = 'follow'; d.targetId = null; } }
         if (this.boss.ai !== 'dead') {
-          this.boss = createBoss(def.bossSpawn); this.lastBossAI = 'sleep'; this.lastBossPhase = 1;
+          this.boss = createBoss(def.bossSpawn, def.boss?.hp); this.lastBossAI = 'sleep'; this.lastBossPhase = 1;
           this.enemies = this.enemies.filter(e => !e.id.startsWith('s'));
         }
         // traps that were not finished start again from their first wave

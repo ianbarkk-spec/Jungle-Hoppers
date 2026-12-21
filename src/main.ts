@@ -6,7 +6,9 @@ import { NO_INPUT, type PlayerInput } from './core/types';
 import { World } from './core/world';
 import { Game } from './game';
 import { TouchControls } from './input/touch';
+import { LEVELS, TOTAL_LEVELS, levelById } from './levels/index';
 import { level01 } from './levels/level01';
+import { showLevels } from './ui/levels';
 import { createLoop } from './loop';
 import { CODE_TAKEN, PeerTransport } from './net/peerTransport';
 import { makeRoomCode } from './net/protocol';
@@ -95,17 +97,26 @@ async function boot() {
     closeSession();
     joining = null; pausedByMenu = false;
     controls.setVisible(false);
+    view.loadLevel(level01);
     menuWorld = new World(level01, { authority: true }); menuWorld.addPlayer('me');
     dressMenu();
     closeOverlay = showMenu(ui, {
-      solo: () => { closeOverlay?.(); closeOverlay = null; startSolo(); },
-      host: () => { closeOverlay?.(); closeOverlay = null; void startHost(); },
+      solo: () => { closeOverlay?.(); pickLevel((id) => startSolo(id)); },
+      host: () => { closeOverlay?.(); pickLevel((id) => void startHost(id)); },
       join: () => { closeOverlay?.(); closeOverlay = null; startJoin(); },
       look: () => {
         closeOverlay?.();
         closeOverlay = showCustomize(ui, save.appearance, (a) => view.setAppearance('me', a, save.trophies.length), (a) => { persist({ ...save, appearance: a }); toMenu(); });
       },
     }, { bugs: save.glowbugs, relics: Object.values(save.relics).flat().filter(Boolean).length, trophies: save.trophies.length, version: __BUILD__ });
+  }
+
+  /** the map of lands; `?unlock` in the address opens them all for testing */
+  function pickLevel(go: (id: number) => void) {
+    closeOverlay = showLevels(ui, {
+      levels: LEVELS.map(l => ({ id: l.id, name: l.name, boss: l.boss?.name ?? 'OLD SCAR' })),
+      unlocked: params.has('unlock') ? 99 : save.levelsUnlocked, total: TOTAL_LEVELS, beaten: save.trophies,
+    }, (id) => { closeOverlay = null; go(id); }, () => { closeOverlay = null; toMenu(); });
   }
 
   function dress(s: HostSession | GuestSession) {
@@ -115,6 +126,7 @@ async function boot() {
   function startGame(s: HostSession | GuestSession) {
     closeOverlay?.(); closeOverlay = null;
     session = s; joining = null;
+    view.loadLevel(s.world!.def);
     dress(s);
     const prev = s.onRoster;
     s.onRoster = (r) => { prev(r); dress(s); };
@@ -125,7 +137,11 @@ async function boot() {
       onFinished: (r) => {
         controls.setVisible(false);
         const solo = roomCode === '';
-        const results = () => closeOverlay = showResults(ui, { ...r, canReplay: solo, onReplay: () => { closeOverlay = null; game = null; closeSession(); startSolo(); }, onMenu: () => { closeOverlay = null; toMenu(); } });
+        const nextDef = LEVELS.find(l => l.id === r.level + 1);
+        const results = () => closeOverlay = showResults(ui, { ...r, canReplay: solo, next: nextDef ? nextDef.name : null,
+          onReplay: () => { closeOverlay = null; game = null; closeSession(); startSolo(r.level); },
+          onNext: () => { closeOverlay = null; game = null; closeSession(); startSolo(r.level + 1); },
+          onMenu: () => { closeOverlay = null; toMenu(); } });
         closeOverlay = showStory(ui, s.world?.def.story?.outro ?? [], results, 'Next');
       },
       onEnded: () => {
@@ -141,15 +157,15 @@ async function boot() {
     else controls.setVisible(true);
   }
 
-  function startSolo() {
-    const world = new World(level01, { authority: true });
+  function startSolo(level: number) {
+    const world = new World(levelById(level), { authority: true });
     const s = new HostSession(nullTransport(), world, self());
-    s.start(1);
+    s.start(level);
     roomCode = '';
     startGame(s);
   }
 
-  async function startHost() {
+  async function startHost(level: number) {
     closeOverlay = showMessage(ui, 'Making a room…', 'One moment.', []);
     let transport: Transport | null = null, code = '';
     try {
@@ -165,10 +181,12 @@ async function boot() {
       return;
     }
     closeOverlay?.(); closeOverlay = null;
-    const world = new World(level01, { authority: true });
+    const world = new World(levelById(level), { authority: true });
     const s = new HostSession(transport, world, self());
+    s.level = level;
     session = s; roomCode = code;
-    const lobby = showLobby(ui, { code, host: true, onStart: () => { lobby.close(); s.start(1); startGame(s); }, onLeave: () => toMenu() });
+    const lobby = showLobby(ui, { code, host: true, onStart: () => { lobby.close(); s.start(level); startGame(s); }, onLeave: () => toMenu() });
+    lobby.setStatus(`${levelById(level).name}. Waiting for friends… you can also start now.`);
     closeOverlay = () => lobby.close();
     lobby.setRoster(s.roster, s.id);
     s.onRoster = (r) => lobby.setRoster(r, s.id);

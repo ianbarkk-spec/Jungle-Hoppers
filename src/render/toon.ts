@@ -21,7 +21,7 @@ export function mat(color: number, glow = false): THREE.Material {
   if (!m) { m = glow ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshToonMaterial({ color, gradientMap: gradient() }); mats.set(key, m); }
   return m;
 }
-const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1c1410, side: THREE.BackSide });
+export const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1c1410, side: THREE.BackSide });
 const LINE = 0.022;
 
 const SPHERE = new THREE.SphereGeometry(0.5, 12, 8);
@@ -297,10 +297,10 @@ function band(w: number, h: number, thick: number, color: number, z: number, y =
 }
 void X_AXIS; void Z_AXIS;
 
-export function buildTiger(scale = 1, opts: { scar?: boolean } = {}): QuadRig {
+export function buildTiger(scale = 1, opts: { scar?: boolean; fur?: number } = {}): QuadRig {
   const o: QuadOpts = { len: 1.9, h: 0.62, w: 0.62, leg: 0.56, legW: 0.2 };
   const { rig, body, head, tail } = quad(o);
-  const fur = opts.scar ? 0xd9701c : 0xf5912a, black = 0x1f1611, white = 0xfff4e0, L = { line: true };
+  const fur = opts.fur ?? (opts.scar ? 0xd9701c : 0xf5912a), black = 0x1f1611, white = 0xfff4e0, L = { line: true };
   body.add(barrel(o.w, o.h, o.len, fur, L));
   body.add(ball(o.w * 0.7, o.h * 0.5, o.len * 0.8, white, 0, -o.h * 0.3, 0));
   for (let i = 0; i < 6; i++) body.add(band(o.w, o.h, 0.075, black, -o.len / 2 + 0.36 + i * 0.25, 0));

@@ -23,6 +23,9 @@ try {
     const page = await ctx.newPage(); watch(page, 'solo');
     await page.goto(BASE + '?debug=1');
     await page.getByText('Play Alone').tap();
+    check(await page.locator('.level-card').count() >= 4, 'the map shows at least 4 lands');
+    check(await page.locator('.level-card').nth(1).isDisabled(), 'land 2 is locked until land 1 is won');
+    await page.locator('.level-card').first().tap();
     await page.waitForFunction(() => window.__jh?.game && window.__jh.world.players.size === 1);
     check(await page.locator('.story-text').isVisible(), 'the opening story shows first');
     check(!(await page.locator('[data-btn="hop"]').isVisible()), 'and the controls wait until it is done');
@@ -83,6 +86,7 @@ try {
     await a.goto(BASE + '?debug=1&transport=local'); await b.goto(BASE + '?debug=1&transport=local');
     await a.bringToFront();
     await a.getByText('Start a Room').tap();
+    await a.locator('.level-card').first().tap();
     const code = (await a.locator('.code').textContent()).trim();
     check(/^[A-Z]{4}$/.test(code), `host gets a 4-letter code (${code})`);
     await b.bringToFront();

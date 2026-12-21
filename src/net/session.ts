@@ -1,15 +1,14 @@
 import type { DogState } from '../core/dog';
-import type { LevelDef } from '../core/level';
 import type { PlayerMode, PlayerState } from '../core/player';
 import type { Appearance } from '../core/save';
 import type { PlayerInput } from '../core/types';
 import { World, type WorldEvent } from '../core/world';
-import { level01 } from '../levels/level01';
+import { levelById } from '../levels/index';
 import { decode, encode, MAX_PLAYERS, PROTO, type Msg, type PlayerNet, type Roster } from './protocol';
 import type { Transport } from './transport';
 
 export type Self = { name: string; appearance: Appearance };
-export const levelById = (_id: number): LevelDef => level01;
+export { levelById };
 
 const PLAYER_HZ = 15, WORLD_HZ = 10;
 const SILENCE_PAUSE = 3, SILENCE_END = 60;

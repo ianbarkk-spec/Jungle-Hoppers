@@ -63,7 +63,7 @@ function snapshot(s: unknown): boolean {
       !E_AI.includes(e.ai as string) || !num(e.t) || !(e.targetId === null || str(e.targetId, 16)) || !bool(e.returning) || !num(e.hurtT) || !num(e.burst)) return false;
   }
   const b = s.boss;
-  if (!obj(b) || !vec(b.pos) || !vec(b.aim) || !vec(b.from) || !num(b.yaw) || !num(b.hp) || !num(b.maxHp) || b.maxHp <= 0 || ![1, 2, 3].includes(b.phase as number) ||
+  if (!obj(b) || !vec(b.pos) || !vec(b.aim) || !vec(b.from) || !num(b.yaw) || !num(b.hp) || !num(b.maxHp) || b.maxHp <= 0 || !num(b.baseHp) || ![1, 2, 3].includes(b.phase as number) ||
     !B_AI.includes(b.ai as string) || !num(b.t) || !num(b.cooldown) || !num(b.dur) || !num(b.roared) || !num(b.hurtT) || !num(b.hitCd) || !num(b.campT) || !(b.targetId === null || str(b.targetId, 16))) return false;
   if (!Array.isArray(s.shots) || s.shots.length > 200) return false;
   for (const sh of s.shots) if (!obj(sh) || !num(sh.id) || !str(sh.owner, 16) || sh.team !== 'enemy' || !vec(sh.pos) || !vec(sh.vel) || !num(sh.life) || !num(sh.damage) || sh.damage < 0 || sh.damage > 3) return false;
