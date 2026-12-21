@@ -1,6 +1,6 @@
 # Jungle Hoppers
 
-A 3D, blocky-toy action platformer for iPhone and iPad. Hopper, a grown-up in a furry coat, is lost in a
+A 3D cartoon action platformer for iPhone and iPad. Hopper, a grown-up in a furry coat, is lost in a
 tiger-ruled jungle with a trained shepherd dog. 1–4 players, each on their own device, in the same room.
 
 This repository currently holds **Level 1 — Jungle Edge**, ending in the boss fight with Old Scar.
@@ -31,7 +31,7 @@ All devices need to be on the same Wi-Fi and online (a free public service intro
 |---|---|
 | `src/core` | The game rules, with no graphics: movement, fighting, enemies, the dog, the boss, the world, saving |
 | `src/levels` | Level layouts as data |
-| `src/render` | Box-built characters, animation playback, scenery, camera and lights (Three.js) |
+| `src/render` | Cartoon characters built from rounded shapes, animation playback, scenery, camera and lights (Three.js) |
 | `src/net` | Rooms: messages, the host and guest roles, the device-to-device connection |
 | `src/audio` | Music and sound effects generated in code, and Hopper's voice lines |
 | `src/ui`, `src/input` | Menus, HUD and touch controls |

@@ -7,10 +7,10 @@ import type { Appearance } from '../core/save';
 import { pointInAABB, type Vec3 } from '../core/types';
 import type { World, WorldEvent } from '../core/world';
 import { Animator, type AnimFile } from './animator';
-import { buildBoar, buildDog, buildHuman, buildSnake, buildSpider, buildTiger, bx, mat, HIP_HEIGHT, type Creature, type Gait, type HumanRig, type QuadRig } from './blocky';
+import { ball, buildBoar, buildDog, buildHuman, buildSnake, buildSpider, buildTiger, bx, cone, mat, tube, HIP_HEIGHT, type Creature, type Gait, type HumanRig, type QuadRig } from './toon';
 import { buildLevel } from './levelBuilder';
 
-const BRIGHT_FOG = new THREE.Color(0x9fd6ae), DARK_FOG = new THREE.Color(0x04070b);
+const BRIGHT_FOG = new THREE.Color(0xbfeeea), DARK_FOG = new THREE.Color(0x060a12);
 const UNIT = new THREE.BoxGeometry(1, 1, 1);
 const lerpAngle = (a: number, b: number, k: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
@@ -48,6 +48,8 @@ export class View {
   private solids: { min: Vec3; max: Vec3 }[];
   private props: THREE.Group[] = [];
   private focus = new THREE.Vector3();
+  /** menu and Change Look: bring the camera in close to Hopper */
+  closeUp = false;
 
   constructor(canvas: HTMLCanvasElement, def: LevelDef, anim: AnimFile) {
     this.def = def; this.animFile = anim;
@@ -57,13 +59,13 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = BRIGHT_FOG.clone();
     this.scene.fog = new THREE.Fog(BRIGHT_FOG.getHex(), 28, 95);
-    this.hemi = new THREE.HemisphereLight(0xdff5e1, 0x3a4a2a, 1.25);
-    this.sun = new THREE.DirectionalLight(0xfff1d0, 1.9);
+    this.hemi = new THREE.HemisphereLight(0xeaf8ff, 0x6a7a4a, 1.35);
+    this.sun = new THREE.DirectionalLight(0xfff4d6, 2.1);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     const sc = this.sun.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 1; sc.far = 90;
     this.sun.shadow.bias = -0.0015;
-    this.torch = new THREE.PointLight(0xffc98a, 0, 16, 1.6);
+    this.torch = new THREE.PointLight(0xffe2b8, 0, 16, 1.6);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.torch);
     const levelGroup = buildLevel(def);
     this.props = levelGroup.userData.props as THREE.Group[];
@@ -71,35 +73,37 @@ export class View {
     this.solids = def.blocks.filter(b => b.solid !== false);
 
     // glow-bugs
-    this.bugs = new THREE.InstancedMesh(UNIT, new THREE.MeshBasicMaterial({ color: 0xdcff5e, fog: false }), Math.max(1, def.glowbugs.length));
+    this.bugs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe6ff6a, fog: false }), Math.max(1, def.glowbugs.length));
     this.bugs.frustumCulled = false;
     this.scene.add(this.bugs);
     // relics: a golden tiger tooth on a little stand
     for (const r of def.relics) {
       const g = new THREE.Group(); g.position.set(r.x, r.y, r.z);
-      g.add(bx(0.22, 0.5, 0.22, 0xffc93c, 0, 0.1, 0, true), bx(0.14, 0.24, 0.14, 0xffe680, 0, 0.45, 0, true), bx(0.4, 0.08, 0.4, 0x8a6a1f, 0, -0.2, 0));
+      const tooth = cone(0.17, 0.62, 0xffc93c, 0, 0.2, 0, { glow: true }); tooth.rotation.z = Math.PI + 0.15;
+      g.add(tooth, ball(0.34, 0.2, 0.34, 0xffe680, 0, 0.52, 0, { glow: true }), tube(0.24, 0.28, 0.1, 0x9a7422, 0, -0.2, 0));
       this.scene.add(g); this.relics.push(g);
     }
     for (const h of def.heartPickups) {
       const g = new THREE.Group(); g.position.set(h.x, h.y, h.z);
-      g.add(bx(0.22, 0.22, 0.14, 0xff3b4e, -0.1, 0.1, 0, true), bx(0.22, 0.22, 0.14, 0xff3b4e, 0.1, 0.1, 0, true), bx(0.3, 0.2, 0.14, 0xff3b4e, 0, -0.03, 0, true), bx(0.14, 0.14, 0.14, 0xff3b4e, 0, -0.17, 0, true));
+      const tip = cone(0.2, 0.3, 0xff3b4e, 0, -0.1, 0, { glow: true }); tip.rotation.x = Math.PI; tip.scale.z = 0.2;
+      g.add(ball(0.24, 0.24, 0.18, 0xff3b4e, -0.1, 0.1, 0, { glow: true }), ball(0.24, 0.24, 0.18, 0xff3b4e, 0.1, 0.1, 0, { glow: true }), tip);
       this.scene.add(g); this.hearts.push(g);
     }
     for (const w of def.weaponPickups) {
       const g = new THREE.Group(); g.position.set(w.pos.x, w.pos.y, w.pos.z);
-      const s = bx(0.07, 1.15, 0.07, 0x8a5c34, 0, 0.2, 0); s.rotation.z = 0.5; g.add(s, bx(0.5, 0.05, 0.5, 0xfff2a8, 0, -0.45, 0, true));
+      const s = tube(0.035, 0.045, 1.15, 0x8a5c34, 0, 0.2, 0); s.rotation.z = 0.5; g.add(s, ball(0.7, 0.06, 0.7, 0xfff2a8, 0, -0.45, 0, { glow: true }));
       this.scene.add(g); this.weapons.push(g);
     }
     def.checkpoints.forEach((c, i) => {
       if (i === 0) return;
       const g = new THREE.Group(); g.position.set(c.x - 2.2, c.y, c.z);
-      g.add(bx(0.18, 2.4, 0.18, 0x5a3a1e, 0, 1.2, 0), bx(0.3, 0.3, 0.3, 0xe8e0cc, 0, 2.5, 0));
-      const f = bx(0.7, 0.45, 0.05, 0x7a2a2a, 0.42, 2.0, 0); g.add(f); this.flags.push(f);
+      g.add(tube(0.08, 0.11, 2.4, 0x7a4c2a, 0, 1.2, 0), ball(0.34, 0.34, 0.34, 0xfff3dc, 0, 2.5, 0));
+      const f = ball(0.8, 0.5, 0.06, 0x9a3030, 0.46, 2.0, 0); g.add(f); this.flags.push(f);
       this.scene.add(g);
     });
     for (const v of def.vines) {
-      const m = bx(0.12, 1, 0.12, 0x3d7a2e); m.castShadow = false;
-      const tip = bx(0.3, 0.3, 0.3, 0x58a843, 0, -0.5, 0); tip.scale.set(2.5, 0.3 / v.length, 2.5); m.add(tip);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 8), mat(0x4f9a3a)); m.scale.set(0.13, 1, 0.13);
+      const tip = ball(4.5, 0.45 / v.length, 4.5, 0x6cc85a, 0, -0.5, 0); m.add(tip);
       this.scene.add(m); this.vines.push(m);
     }
     this.boss = buildTiger(2.4, { scar: true });
@@ -226,6 +230,7 @@ export class View {
       if (!ev) {
         const c = e.kind === 'snake' ? buildSnake() : e.kind === 'spider' ? buildSpider() : e.kind === 'boar' ? buildBoar() : buildTiger(1);
         for (const eye of c.eyes) { eye.material = (eye.material as THREE.Material).clone(); (eye.material as THREE.MeshBasicMaterial).fog = false; }
+        c.root.traverse(o => { o.castShadow = false; });   // small animals skip the shadow pass: it halves their cost
         c.root.position.set(e.pos.x, e.pos.y, e.pos.z); c.root.rotation.y = e.yaw;
         this.scene.add(c.root);
         ev = { c, kind: e.kind, t: Math.random() * 10, lastAI: e.ai };
@@ -239,7 +244,7 @@ export class View {
       ev.c.pose(this.enemyGait(e), ev.t);
       const s = e.hurtT > 0 ? 1.18 : 1;
       r.scale.setScalar(s);
-      r.visible = near(e.pos.x, e.pos.z);
+      r.visible = (e.pos.x - this.focus.x) ** 2 + (e.pos.z - this.focus.z) ** 2 < 60 * 60;
     }
     for (const [id, ev] of this.enemies) if (!alive.has(id)) { ev.c.root.removeFromParent(); this.enemies.delete(id); }
 
@@ -260,7 +265,7 @@ export class View {
     // pickups
     const m4 = new THREE.Matrix4();
     this.def.glowbugs.forEach((g, i) => {
-      const s = world.collected.glowbugs[i] ? 0 : 0.16 + Math.sin(this.time * 6 + i) * 0.03;
+      const s = world.collected.glowbugs[i] ? 0 : 0.2 + Math.sin(this.time * 6 + i) * 0.04;
       m4.makeScale(s, s, s).setPosition(g.x + Math.sin(this.time * 1.7 + i * 2.1) * 0.12, g.y + Math.sin(this.time * 2.3 + i) * 0.14, g.z + Math.cos(this.time * 1.3 + i * 1.3) * 0.12);
       this.bugs.setMatrixAt(i, m4);
     });
@@ -268,7 +273,7 @@ export class View {
     this.relics.forEach((g, i) => { g.visible = !world.collected.relics[i] && near(this.def.relics[i].x, this.def.relics[i].z); g.rotation.y = this.time * 1.5; g.position.y = this.def.relics[i].y + Math.sin(this.time * 2) * 0.1; });
     this.hearts.forEach((g, i) => { g.visible = !world.collected.hearts[i]; g.rotation.y = this.time * 2; });
     this.weapons.forEach((g, i) => { g.visible = !world.collected.weapons[i]; g.rotation.y = this.time * 1.2; });
-    this.flags.forEach((f, i) => { f.material = world.checkpoint >= i + 1 ? mat(0x4fe36a, true) : mat(0x7a2a2a); });
+    this.flags.forEach((f, i) => { f.material = world.checkpoint >= i + 1 ? mat(0x4fe36a, true) : mat(0x9a3030); });
 
     // vines hang straight, or follow the hands of whoever is swinging on them
     this.def.vines.forEach((v, i) => {
@@ -306,8 +311,8 @@ export class View {
   private updateCamera(me: PlayerState, world: World, camYaw: number, camPitch: number, dt: number) {
     const mv = this.players.get(me.id)?.rig.root.position ?? new THREE.Vector3(me.pos.x, me.pos.y, me.pos.z);
     const inArena = pointInAABB({ x: me.pos.x, y: me.pos.y + 0.9, z: me.pos.z }, this.def.bossArena) && world.boss.ai !== 'dead';
-    const distWanted = inArena ? 8.5 : 5.8;
-    const tx = mv.x, ty = mv.y + 1.55, tz = mv.z;
+    const distWanted = this.closeUp ? 2.9 : inArena ? 8.5 : 5.8;
+    const tx = mv.x, ty = mv.y + (this.closeUp ? 1.25 : 1.55), tz = mv.z;
     const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     const dx = Math.sin(camYaw) * cp, dy = sp, dz = Math.cos(camYaw) * cp;
     // pull the camera in when a block is in the way
@@ -333,9 +338,9 @@ export class View {
     fog.color.copy(BRIGHT_FOG).lerp(DARK_FOG, k);
     (this.scene.background as THREE.Color).copy(fog.color);
     fog.near = 28 + (5 - 28) * k; fog.far = 95 + (30 - 95) * k;
-    this.hemi.intensity = 1.25 + (0.16 - 1.25) * k;
-    this.sun.intensity = 1.9 + (0.05 - 1.9) * k;
-    this.torch.intensity = k * 28;
+    this.hemi.intensity = 1.35 + (0.2 - 1.35) * k;
+    this.sun.intensity = 2.1 + (0.05 - 2.1) * k;
+    this.torch.intensity = k * k * 11;
     this.torch.position.set(tx, ty + 0.8, tz);
     this.sun.position.set(tx + 14, ty + 30, tz + 10);
     this.sun.target.position.set(tx, ty, tz);

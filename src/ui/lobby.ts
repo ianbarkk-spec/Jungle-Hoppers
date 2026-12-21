@@ -1,6 +1,6 @@
 import type { Roster } from '../net/protocol';
 import { normaliseCode } from '../net/protocol';
-import { COATS } from '../render/blocky';
+import { COATS } from '../render/toon';
 import { button, el, screen } from './dom';
 
 /** turn a refusal reason or an error message into words a player can act on */

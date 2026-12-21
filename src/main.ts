@@ -222,8 +222,9 @@ async function boot() {
   }, () => {
     const now = performance.now();
     const fdt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000)); lastFrame = now;
+    view.closeUp = !game;
     if (game) view.sync(game.world, game.localId, lastInput.camYaw, controls.camPitch, fdt);
-    else view.sync(menuWorld, 'me', Math.PI + 0.45 + Math.sin(t * 0.25) * 0.35, 0.12, fdt);
+    else view.sync(menuWorld, 'me', Math.PI - 0.55 + Math.sin(t * 0.25) * 0.25, 0.1, fdt);
   });
 
   // when the app goes to the background, stop; a frame gap must never fast-forward the game

@@ -4,7 +4,7 @@ Date: 2026-12-20
 
 ## Intent
 
-A 3D, third-person, blocky-toy action platformer for iPhone and iPad. A grown-up
+A 3D, third-person, cartoon-style action platformer for iPhone and iPad. A grown-up
 called Hopper is lost in a scary jungle ruled by tigers and fights up through 22
 levels, each ending in a giant tiger boss, with a trained shepherd dog at their
 side. Up to 4 people play together, each on their own device. Human movement
@@ -40,7 +40,7 @@ difficulty is tuned so a 7-year-old with a helper can finish a level.
 
 - Real Nazi symbols, slogans or salutes (see Villain).
 - An imitation of a real actor's voice (see Audio).
-- Gore. Scary means dark, tense and startling; beaten enemies pop into blocks.
+- Gore. Scary means dark, tense and startling; beaten enemies pop into a puff of small pieces.
 - Any art, music, characters or level layouts copied from an existing game.
 
 ## Approaches considered
@@ -57,7 +57,8 @@ difficulty is tuned so a 7-year-old with a helper can finish a level.
 
 ## What the owner decided
 
-- 3D, camera behind the player, blocky-toy look, some areas bright and some dark.
+- 3D, camera behind the player, cartoon look (changed on 2026-12-21 from the first choice of blocky toys, after
+  the 8-year-old play-tester said it looked like Minecraft or Roblox), some areas bright and some dark.
 - Hopper is a grown-up, has no other name, wears a furry coat, and the player
   picks how Hopper looks.
 - Companion: a highly trained shepherd dog.
@@ -102,9 +103,11 @@ difficulty is tuned so a 7-year-old with a helper can finish a level.
 
 ### Characters and motion capture
 
-- All characters are built in code from boxes: one rigid box per bone, no
-  skinned meshes. This is the blocky-toy look and makes motion capture trivial
-  to apply.
+- All characters are built in code from smooth rounded shapes (balls, capsules,
+  cones) attached rigidly to each bone, with big heads and eyes, banded cartoon
+  shading and a dark outline. No skinned meshes, so motion capture applies
+  directly. Scenery is rounded too: round trunks, puffy leaf clumps, soft-edged
+  ground and rock, grass tufts and flowers; never a visible block grid.
 - **Motion capture source:** the CMU Graphics Lab Motion Capture Database in the
   BVH conversion by Bruce Hahne (2,548 clips), free for any use. Confirmed
   available. A build script picks clips, trims them, makes loops seamless,

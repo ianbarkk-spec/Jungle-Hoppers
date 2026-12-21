@@ -1,5 +1,5 @@
 import type { Appearance } from '../core/save';
-import { BODIES, COATS, HAIR_COLORS, HAIR_STYLES, SKIN } from '../render/blocky';
+import { BODIES, COATS, HAIR_COLORS, HAIR_STYLES, SKIN } from '../render/toon';
 import { button, el, screen } from './dom';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
