@@ -149,6 +149,7 @@ export class GuestSession {
   bugs = 0;
   onRoster: (r: Roster) => void = () => {};
   private silence = 0;
+  private joiningT = 0;
   private hostPaused = false;
   private silentPause = false;
   private started = false;
@@ -214,6 +215,11 @@ export class GuestSession {
 
   tick(dt: number, input: PlayerInput): WorldEvent[] {
     if (this.state === 'refused' || this.state === 'ended') return [];
+    if (this.state === 'joining') {
+      // connected, but the room never answered properly: almost always the two devices are on different versions
+      this.joiningT += dt;
+      if (this.joiningT > 12) { this.state = 'refused'; this.refuseReason = 'version'; return []; }
+    }
     this.silence += dt;
     if (this.silence >= SILENCE_END) { this.state = 'ended'; return []; }
     if (this.silence >= SILENCE_PAUSE && !this.silentPause && this.world) { this.silentPause = true; this.refresh(); }

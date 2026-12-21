@@ -7,7 +7,7 @@ import { button, el, screen } from './dom';
 export function joinMessage(reason: string): string {
   switch (reason) {
     case 'full': return 'That room is full';
-    case 'version': return 'That room is on a different version — both reload the page';
+    case 'version': return 'That room is on a different version — close the game on both devices and open it again, then check the version numbers on the menu match';
     case 'duplicate': return 'You are already in that room';
     case 'No game found with that code': return reason;
   }

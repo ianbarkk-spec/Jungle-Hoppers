@@ -27,6 +27,7 @@ function serviceWorkerFiles(): Plugin {
 
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(5, 16).replace('T', ' ')) },
   build: { target: 'es2020', chunkSizeWarningLimit: 1500 },
   plugins: [serviceWorkerFiles()],
   test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'], environment: 'node' },

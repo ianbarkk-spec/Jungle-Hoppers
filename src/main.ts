@@ -105,7 +105,7 @@ async function boot() {
         closeOverlay?.();
         closeOverlay = showCustomize(ui, save.appearance, (a) => view.setAppearance('me', a, save.trophies.length), (a) => { persist({ ...save, appearance: a }); toMenu(); });
       },
-    }, { bugs: save.glowbugs, relics: Object.values(save.relics).flat().filter(Boolean).length, trophies: save.trophies.length });
+    }, { bugs: save.glowbugs, relics: Object.values(save.relics).flat().filter(Boolean).length, trophies: save.trophies.length, version: __BUILD__ });
   }
 
   function dress(s: HostSession | GuestSession) {

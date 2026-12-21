@@ -14,13 +14,14 @@ export function showInstallCard(root: HTMLElement, onDone: () => void): void {
   s.appendChild(card);
 }
 
-export function showMenu(root: HTMLElement, h: { solo(): void; host(): void; join(): void; look(): void }, info: { bugs: number; relics: number; trophies: number }): () => void {
+export function showMenu(root: HTMLElement, h: { solo(): void; host(): void; join(): void; look(): void }, info: { bugs: number; relics: number; trophies: number; version: string }): () => void {
   const s = screen(root, 'menu');
   const box = el('div', 'menu-box');
   const title = el('h1', 'title'); title.append(el('span', '', 'JUNGLE'), el('span', 'title2', 'HOPPERS'));
   box.append(title,
     button('Play Alone', h.solo, 'big'), button('Start a Room', h.host, 'big'), button('Join a Room', h.join, 'big'), button('Change Look', h.look, 'ghost'),
-    el('div', 'menu-info', `✦ ${info.bugs}   ◆ ${info.relics}   stripes ${info.trophies}`));
+    el('div', 'menu-info', `✦ ${info.bugs}   ◆ ${info.relics}   stripes ${info.trophies}`),
+    el('div', 'menu-version', `version ${info.version}`));
   s.appendChild(box);
   return () => s.remove();
 }

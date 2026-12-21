@@ -3,7 +3,8 @@ import type { Appearance } from '../core/save';
 import type { Vec3 } from '../core/types';
 import type { WorldEvent, WorldSnapshot } from '../core/world';
 
-export const PROTO = 1;
+/** bump this whenever a message changes shape, so devices on different versions are told instead of failing oddly */
+export const PROTO = 2;
 export const MAX_PLAYERS = 4;
 export type RosterEntry = { id: string; name: string; appearance: Appearance };
 export type Roster = RosterEntry[];

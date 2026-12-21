@@ -13,7 +13,7 @@ const DT = 1 / 60;
 describe('protocol', () => {
   const w = new World(level01, { authority: true });
   const samples: Msg[] = [
-    { t: 'hello', name: 'a', appearance: defaultSave().appearance, proto: 1 },
+    { t: 'hello', name: 'a', appearance: defaultSave().appearance, proto: 2 },
     { t: 'welcome', yourId: 'p1', level: 1, snapshot: w.snapshot(), roster: [{ id: 'host', name: 'h', appearance: defaultSave().appearance }], started: true },
     { t: 'refuse', reason: 'full' },
     { t: 'roster', roster: [] },
@@ -74,7 +74,7 @@ describe('sessions', () => {
     const s = setup(1); s.tick(0.3);
     const seen: string[] = [];
     const t = s.net.rawGuest('g0'); const old = t.onData; t.onData = (f, d) => { seen.push(d); old(f, d); };
-    t.send(null, encode({ t: 'hello', name: 'again', appearance: defaultSave().appearance, proto: 1 }));
+    t.send(null, encode({ t: 'hello', name: 'again', appearance: defaultSave().appearance, proto: 2 }));
     s.tick(0.1);
     expect(seen.some(d => d.includes('"duplicate"'))).toBe(true);
     expect(s.host.roster.length).toBe(2);
@@ -84,7 +84,7 @@ describe('sessions', () => {
     const host = new HostSession(net.host, world, me('h')); host.start(1);
     const t = net.join('old'); let got = '';
     t.onData = (_f, d) => { got += d; };
-    t.send(null, JSON.stringify({ t: 'hello', name: 'x', appearance: defaultSave().appearance, proto: 2 }));
+    t.send(null, JSON.stringify({ t: 'hello', name: 'x', appearance: defaultSave().appearance, proto: 99 }));
     host.tick(DT, NO_INPUT);
     expect(got).toContain('"version"'); expect(world.players.size).toBe(1);
   });
@@ -208,5 +208,28 @@ describe('events from the network are checked field by field', () => {
   });
   it('rejects appearance values that are not whole numbers', () => {
     expect(decode(JSON.stringify({ t: 'hello', name: 'x', proto: 1, appearance: { skin: 0.5, hair: 0, hairColor: 0, coat: 0, body: 0 } }))).toBeNull();
+  });
+});
+
+describe('two devices on different versions of the game', () => {
+  it('are told so, instead of hanging', async () => {
+    const { PROTO } = await import('./protocol');
+    expect(PROTO).toBeGreaterThanOrEqual(2);           // bumped whenever messages change shape
+    const world = new World(level01, { authority: true }); const net = pairTransports();
+    const host = new HostSession(net.host, world, me('h')); host.start(1);
+    const t = net.join('old'); let got = '';
+    t.onData = (_f, d) => { got += d; };
+    t.send(null, JSON.stringify({ t: 'hello', name: 'x', appearance: defaultSave().appearance, proto: 1 }));
+    host.tick(DT, NO_INPUT);
+    expect(got).toContain('"version"');
+  });
+  it('a guest that never hears back gives up after 12 s with a reason', () => {
+    const net = pairTransports();
+    net.host.onData = () => {};                          // a host that never answers
+    const g = new GuestSession(net.join('g'), me('g'));
+    for (let k = 0; k < 60 * 11; k++) g.tick(DT, NO_INPUT);
+    expect(g.state).toBe('joining');
+    for (let k = 0; k < 60 * 2; k++) g.tick(DT, NO_INPUT);
+    expect(g.state).toBe('refused'); expect(g.refuseReason).toBe('version');
   });
 });

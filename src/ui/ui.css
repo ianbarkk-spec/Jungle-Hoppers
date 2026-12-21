@@ -53,3 +53,4 @@
 .cross::after { content:''; position:absolute; left:50%; top:50%; width:5px; height:5px; margin:-2.5px 0 0 -2.5px; border-radius:50%; background:#fff; }
 .cross.locked { border-color:#ff4a3a; transform:scale(.8); } .cross.locked::after { background:#ff4a3a; }
 .ammo { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom) + 52px); transform:translateX(-50%); font-size:11px; letter-spacing:2px; color:#ffe6a8; }
+.menu-version { opacity:.6; font-size:12px; }
