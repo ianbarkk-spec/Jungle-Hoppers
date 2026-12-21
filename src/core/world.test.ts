@@ -131,3 +131,19 @@ describe('World', () => {
     w.removePlayer('b'); expect(w.players.has('b')).toBe(false); expect(w.dogs.has('b')).toBe(false);
   });
 });
+
+describe('alone and down', () => {
+  it('your dog gets you up before the level resets, when no animal is near', () => {
+    const w = new World(lvl(), { authority: true }); w.addPlayer('a');
+    const a = w.players.get('a')!; a.pos = v3(-20, 0, 20); a.hearts = 0; a.mode = 'down';   // the dog starts 27 m away
+    const ev = run(w, 11, { a: NO_INPUT });
+    expect(types(ev)).toContain('revive'); expect(types(ev)).not.toContain('wipe');
+    expect(a.hearts).toBe(2);
+  });
+  it('with an animal standing over you the dog cannot help, and the level resets', () => {
+    const w = new World(lvl(), { authority: true }); w.addPlayer('a');
+    const a = w.players.get('a')!; a.pos = v3(30, 0, 27); a.hearts = 0; a.mode = 'down';
+    const ev = run(w, 4, { a: NO_INPUT });
+    expect(types(ev)).toContain('wipe');
+  });
+});

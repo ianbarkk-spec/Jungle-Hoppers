@@ -27,7 +27,8 @@ export type PendingHit = { targetId: string; damage: number; from: Vec3; knockba
 
 const PICKUP_R = 1.2;
 const REVIVE_HOLD = 3;
-const WIPE_DELAY = 2;
+const WIPE_DELAY = 2;        // everyone down and no help possible
+const WIPE_DELAY_DOG = 12;   // everyone down, but a dog is on its way (it needs 6 s once it arrives)
 const FALL_Y = -20;
 
 export class World {
@@ -94,8 +95,7 @@ export class World {
   private targets(): Target[] {
     const t: Target[] = [];
     for (const e of this.enemies) if (e.ai !== 'dead') t.push({ id: e.id, pos: e.pos, radius: ENEMIES[e.kind].radius });
-    if (this.boss.ai !== 'dead' && this.boss.ai !== 'sleep') t.push({ id: 'boss', pos: this.boss.pos, radius: OLD_SCAR.radius });
-    else if (this.boss.ai === 'sleep') t.push({ id: 'boss', pos: this.boss.pos, radius: OLD_SCAR.radius });
+    if (this.boss.ai !== 'dead') t.push({ id: 'boss', pos: this.boss.pos, radius: OLD_SCAR.radius });
     return t;
   }
 
@@ -124,13 +124,13 @@ export class World {
   applyEvent(e: WorldEvent, localId: string | null): void {
     const me = localId ? this.players.get(localId) : undefined;
     switch (e.type) {
-      case 'glowbug': this.collected.glowbugs[e.index] = true; break;
-      case 'relic': this.collected.relics[e.index] = true; break;
+      case 'glowbug': if (e.index < this.collected.glowbugs.length) this.collected.glowbugs[e.index] = true; break;
+      case 'relic': if (e.index < this.collected.relics.length) this.collected.relics[e.index] = true; break;
       case 'weapon': this.collected.weapons = this.collected.weapons.map(() => true); for (const p of this.players.values()) p.weapon = e.weapon; break;
-      case 'heart': this.collected.hearts[e.index] = true; if (me && e.playerId === localId) me.hearts = Math.min(MAX_HEARTS, me.hearts + 1); break;
+      case 'heart': if (e.index < this.collected.hearts.length) this.collected.hearts[e.index] = true; if (me && e.playerId === localId) me.hearts = Math.min(MAX_HEARTS, me.hearts + 1); break;
       case 'hurt': if (me && e.playerId === localId) damagePlayer(me, e.amount); break;
       case 'revive': if (me && e.playerId === localId && me.mode === 'down') revivePlayer(me); break;
-      case 'checkpoint': this.checkpoint = Math.max(this.checkpoint, e.index); break;
+      case 'checkpoint': if (e.index < this.def.checkpoints.length) this.checkpoint = Math.max(this.checkpoint, e.index); break;
       case 'wipe': if (me) this.respawn(me, [...this.players.keys()].indexOf(localId!), true); break;
       case 'bossAttack': {
         if (e.kind !== 'swipe' && e.kind !== 'pounce') break;
@@ -281,7 +281,10 @@ export class World {
     // wipe
     if (players.length > 0 && players.every(p => p.mode === 'down')) {
       this.allDownT += dt;
-      if (this.allDownT >= WIPE_DELAY) {
+      // a dog can only help when no animal is near the fallen player and the boss is not awake
+      const bossOn = this.boss.ai !== 'sleep' && this.boss.ai !== 'dead';
+      const dogCanHelp = !bossOn && [...this.dogs.values()].some(d => d.ai !== 'rest' && players.some(p => !this.enemies.some(e => e.ai !== 'dead' && distXZ(e.pos, p.pos) <= 6)));
+      if (this.allDownT >= (dogCanHelp ? WIPE_DELAY_DOG : WIPE_DELAY)) {
         this.allDownT = 0;
         players.forEach((p, i) => this.respawn(p, i, true));
         for (const d of this.dogs.values()) { const o = this.players.get(d.ownerId); if (o) { d.pos = v3(o.pos.x + 1, o.pos.y, o.pos.z + 1); d.ai = 'follow'; d.targetId = null; } }

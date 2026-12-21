@@ -11,7 +11,7 @@ export type PlayerState = {
   weapon: 'fists' | 'stick'; anim: string; animTime: number; swingVine: number; checkpoint: number;
   // bookkeeping
   hopHeld: boolean; slideHeld: boolean; attackHeld: boolean; attackHoldT: number; comboT: number;
-  attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number; grabbing: boolean; dogHeld: boolean; vaultT: number;
+  attackQueued: boolean; attackComboNext: number; charging: boolean; slideT: number; landT: number; hurtT: number; regrabT: number; reviveT: number; grabbing: boolean; dogHeld: boolean; vaultT: number; surfaceT: number;
 };
 
 export const TUNING = {
@@ -28,7 +28,7 @@ export function createPlayer(id: string, spawn: Vec3): PlayerState {
     id, pos: { ...spawn }, vel: v3(0, 0, 0), yaw: Math.PI, mode: 'air', hopCharge: 0, hearts: 5, invuln: 0, attack: null,
     weapon: 'fists', anim: 'idle', animTime: 0, swingVine: -1, checkpoint: 0,
     hopHeld: false, slideHeld: false, attackHeld: false, attackHoldT: 0, comboT: 0, attackQueued: false, attackComboNext: 0,
-    charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0, grabbing: false, dogHeld: false, vaultT: 0,
+    charging: false, slideT: 0, landT: 0, hurtT: 0, regrabT: 0, reviveT: 0, grabbing: false, dogHeld: false, vaultT: 0, surfaceT: 0,
   };
 }
 
@@ -169,7 +169,10 @@ export function stepPlayer(p: PlayerState, input: PlayerInput, dtIn: number, t: 
         setAnim(p, 'climb', dt);
         return;
       }
-      if (hopPressed && p.pos.y >= floatY - 0.25) {
+      // a fresh tap at the surface jumps out; so does simply holding HOP while pushing the stick (nobody should get stuck in a pond)
+      p.surfaceT = input.hop && p.pos.y >= floatY - 0.05 && w.mag > 0.3 ? p.surfaceT + dt : 0;
+      if ((hopPressed || p.surfaceT > 0.35) && p.pos.y >= floatY - 0.25) {
+        p.surfaceT = 0;
         p.mode = 'air'; p.vel.y = hopVelocity(TUNING.swimHop);
         p.vel.x = w.x * w.mag * TUNING.run * 0.7; p.vel.z = w.z * w.mag * TUNING.run * 0.7;
         setAnim(p, 'hopAir', dt);

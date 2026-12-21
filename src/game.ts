@@ -40,7 +40,6 @@ export class Game {
   private hadMove: boolean;
   private prevMode: PlayerMode = 'air';
   private prevAttack = false;
-  private prevCharging = false;
   private hint = 0;
   private growlT = 0;
   private finishT = -1;
@@ -97,7 +96,6 @@ export class Game {
     }
     if (!!me.attack && !this.prevAttack) sfx.play('punch');
     this.prevAttack = !!me.attack;
-    this.prevCharging = me.charging;
 
     // HUD
     this.hud.setHearts(me.hearts);
@@ -108,7 +106,7 @@ export class Game {
     const b = this.world.boss;
     this.hud.setBoss(b.ai === 'sleep' || b.ai === 'dead' ? null : b.hp / OLD_SCAR.hp);
     if (!(s instanceof GuestSession && s.state === 'paused')) {
-      if (me.mode === 'down') this.hud.setPrompt(mates.length ? 'You are down! A friend or your dog can help you up.' : 'You are down! Your dog is coming…');
+      if (me.mode === 'down') this.hud.setPrompt(mates.length ? 'You are down! A friend or your dog can help you up.' : 'You are down! If no animal is near, your dog will help you up.');
       else if (mates.some(p => p.mode === 'down' && dist(p.pos, me.pos) < 3)) this.hud.setPrompt('Stand close and hold GRAB to help your friend up');
       else this.hud.setPrompt(null);
     }

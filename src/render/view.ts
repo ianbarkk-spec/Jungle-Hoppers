@@ -187,9 +187,9 @@ export class View {
   onEvent(e: WorldEvent): void {
     switch (e.type) {
       case 'enemyDead': this.burst(e.pos, e.kind === 'snake' ? 0x2f6b2a : e.kind === 'spider' ? 0x231d2b : e.kind === 'boar' ? 0x4a3528 : 0xe6801f, 12); break;
-      case 'glowbug': this.burst(this.def.glowbugs[e.index], 0xdcff5e, 3, 0.08, 2.5); break;
-      case 'relic': this.burst(this.def.relics[e.index], 0xffc93c, 14, 0.14, 4); break;
-      case 'heart': this.burst(this.def.heartPickups[e.index], 0xff3b4e, 8, 0.1, 3); break;
+      case 'glowbug': { const p = this.def.glowbugs[e.index]; if (p) this.burst(p, 0xdcff5e, 3, 0.08, 2.5); break; }
+      case 'relic': { const p = this.def.relics[e.index]; if (p) this.burst(p, 0xffc93c, 14, 0.14, 4); break; }
+      case 'heart': { const p = this.def.heartPickups[e.index]; if (p) this.burst(p, 0xff3b4e, 8, 0.1, 3); break; }
       case 'hurt': this.shake = Math.max(this.shake, 0.35); break;
       case 'bossAttack': if (e.kind === 'pounce' || e.kind === 'stun') { this.shake = Math.max(this.shake, 0.6); this.burst(e.pos, 0x7a5636, 16, 0.25, 7); } else if (e.kind === 'roar') this.shake = Math.max(this.shake, 0.4); break;
       case 'bossDead': this.burst(this.boss.root.position, 0xe6801f, 30, 0.35, 9); break;

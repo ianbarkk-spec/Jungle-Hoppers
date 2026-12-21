@@ -145,6 +145,9 @@ export class TouchControls {
     for (const el of this.els.values()) el.style.opacity = '.62';
   }
 
+  /** start a new game looking straight ahead */
+  resetCamera(): void { this.camYaw = 0; this.camPitch = 0.35; }
+
   setVisible(v: boolean): void { this.layer.style.display = v ? 'block' : 'none'; if (!v) this.releaseAll(); }
 
   dispose(): void {

@@ -58,3 +58,28 @@ describe('join messages are in plain words', () => {
     expect(joinMessage('whatever else')).toMatch(/try again/i);
   });
 });
+
+import { showJoin } from './lobby';
+import { latestOnly } from './attempt';
+describe('joining', () => {
+  it('pressing Return twice only joins once', () => {
+    const root = document.createElement('div'); document.body.appendChild(root);
+    let joins = 0;
+    const j = showJoin(root, () => { joins++; j.setBusy(true); }, () => {});
+    const input = root.querySelector('input')!;
+    input.value = 'ABCD'; input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    (root.querySelector('.btn.big') as HTMLButtonElement).click();
+    expect(joins).toBe(1);
+    j.setBusy(false);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(joins).toBe(2);
+  });
+  it('an attempt that was cancelled or replaced knows it is stale', () => {
+    const a = latestOnly();
+    const first = a.begin(); expect(first()).toBe(true);
+    const second = a.begin(); expect(first()).toBe(false); expect(second()).toBe(true);
+    a.cancel(); expect(second()).toBe(false);
+  });
+});

@@ -162,3 +162,14 @@ describe('vaulting', () => {
     expect(stoodOnLedge).toBe(true);
   });
 });
+
+describe('getting out of water without knowing the trick', () => {
+  it('holding HOP and pushing toward the bank climbs out', () => {
+    const t: Terrain = { solids: [{ min: v3(-50, -6, -50), max: v3(50, -5, 50) }, { min: v3(-50, -5, -50), max: v3(50, 0, -3) }], water: [{ min: v3(-50, -5, -3), max: v3(50, -0.3, 50) }], climbables: [], vines: [] };
+    const p = createPlayer('a', v3(0, -4, 3)); p.vel = v3(0, 0, 0);
+    run(p, t, 0.3, NO_INPUT); expect(p.mode).toBe('swim');
+    let out = false;
+    run(p, t, 5, inp({ moveZ: 1, hop: true }), () => { if (p.mode === 'ground' && p.pos.y > -0.1) out = true; });
+    expect(out).toBe(true);
+  });
+});

@@ -6,7 +6,7 @@ export const audio = {
   master: null as GainNode | null,
   /** call from the first touchend / click */
   unlock(): void {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {}); return; }
     const C: Ctor | undefined = (globalThis as { AudioContext?: Ctor; webkitAudioContext?: Ctor }).AudioContext ?? (globalThis as { webkitAudioContext?: Ctor }).webkitAudioContext;
     if (!C) return;
     try {
@@ -23,7 +23,7 @@ export const audio = {
   setMuted(m: boolean): void { muted = m; if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05); },
   get muted() { return muted; },
   suspend(): void { if (this.ctx?.state === 'running') void this.ctx.suspend(); },
-  resume(): void { if (this.ctx?.state === 'suspended') void this.ctx.resume(); },
+  resume(): void { if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {}); },
 };
 
 let noiseBuf: AudioBuffer | null = null;

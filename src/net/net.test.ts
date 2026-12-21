@@ -189,3 +189,24 @@ describe('sessions', () => {
     expect(g.state).toBe('playing');
   });
 });
+
+describe('events from the network are checked field by field', () => {
+  const bad = (events: unknown[]) => decode(JSON.stringify({ t: 'events', events }));
+  it('rejects events with missing or out-of-range fields', () => {
+    expect(bad([{ type: 'glowbug' }])).toBeNull();
+    expect(bad([{ type: 'glowbug', index: -1 }])).toBeNull();
+    expect(bad([{ type: 'glowbug', index: 1.5 }])).toBeNull();
+    expect(bad([{ type: 'glowbug', index: 99999 }])).toBeNull();
+    expect(bad([{ type: 'enemyDead', id: 'e1', kind: 'snake' }])).toBeNull();
+    expect(bad([{ type: 'enemyDead', id: 'e1', kind: 'dragon', pos: { x: 0, y: 0, z: 0 } }])).toBeNull();
+    expect(bad([{ type: 'hurt', playerId: 'p1' }])).toBeNull();
+    expect(bad([{ type: 'bossAttack', kind: 'laser', pos: { x: 0, y: 0, z: 0 } }])).toBeNull();
+    expect(bad([{ type: 'voice' }])).toBeNull();
+  });
+  it('accepts well-formed ones', () => {
+    expect(bad([{ type: 'glowbug', index: 3 }, { type: 'enemyDead', id: 'e1', kind: 'snake', pos: { x: 0, y: 0, z: 0 } }, { type: 'hurt', playerId: 'p1', amount: 1 }, { type: 'wipe' }, { type: 'bossAttack', kind: 'spin', pos: { x: 1, y: 0, z: 2 } }])).not.toBeNull();
+  });
+  it('rejects appearance values that are not whole numbers', () => {
+    expect(decode(JSON.stringify({ t: 'hello', name: 'x', proto: 1, appearance: { skin: 0.5, hair: 0, hairColor: 0, coat: 0, body: 0 } }))).toBeNull();
+  });
+});

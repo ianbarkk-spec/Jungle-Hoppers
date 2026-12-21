@@ -42,7 +42,7 @@ const B_AI = ['sleep', 'stalk', 'swipeWindup', 'swipe', 'pounceWindup', 'pounce'
 const EVENTS = ['glowbug', 'relic', 'weapon', 'heart', 'hurt', 'down', 'revive', 'enemyHit', 'enemyDead', 'checkpoint', 'bossPhase', 'bossAttack', 'bossDead', 'wipe', 'voice', 'bark', 'fell'];
 
 function appearance(x: unknown): boolean {
-  return obj(x) && ['skin', 'hair', 'hairColor', 'coat', 'body'].every(k => num(x[k]) && (x[k] as number) >= 0 && (x[k] as number) < 100);
+  return obj(x) && ['skin', 'hair', 'hairColor', 'coat', 'body'].every(k => num(x[k]) && Number.isInteger(x[k]) && (x[k] as number) >= 0 && (x[k] as number) < 100);
 }
 function roster(x: unknown): boolean {
   return Array.isArray(x) && x.length <= MAX_PLAYERS && x.every(r => obj(r) && str(r.id, 16) && str(r.name, 24) && appearance(r.appearance));
@@ -65,12 +65,26 @@ function snapshot(s: unknown): boolean {
   const c = s.collected;
   return obj(c) && boolArr(c.glowbugs) && boolArr(c.relics) && boolArr(c.hearts) && boolArr(c.weapons);
 }
+const idx = (x: unknown): x is number => num(x) && Number.isInteger(x) && x >= 0 && x < 2000;
+const pid = (x: unknown) => str(x, 16);
+const BOSS_ATTACKS = ['swipe', 'pounce', 'spin', 'roar', 'wake', 'stun'];
+/** every event type has its own required fields; anything missing or out of range is refused */
 function event(e: unknown): boolean {
   if (!obj(e) || !EVENTS.includes(e.type as string)) return false;
-  for (const [k, v] of Object.entries(e)) {
-    if (k === 'pos') { if (!vec(v)) return false; } else if (!(num(v) || str(v, 80))) return false;
+  switch (e.type) {
+    case 'glowbug': case 'relic': case 'checkpoint': return idx(e.index);
+    case 'weapon': return pid(e.playerId) && e.weapon === 'stick';
+    case 'heart': return pid(e.playerId) && idx(e.index);
+    case 'hurt': return pid(e.playerId) && num(e.amount) && e.amount >= 0 && e.amount <= 5;
+    case 'down': case 'revive': case 'bark': case 'fell': return pid(e.playerId);
+    case 'enemyHit': return str(e.id, 12);
+    case 'enemyDead': return str(e.id, 12) && KINDS.includes(e.kind as string) && vec(e.pos);
+    case 'bossPhase': return e.phase === 1 || e.phase === 2 || e.phase === 3;
+    case 'bossAttack': return BOSS_ATTACKS.includes(e.kind as string) && vec(e.pos);
+    case 'voice': return str(e.line, 80);
+    case 'bossDead': case 'wipe': return true;
   }
-  return true;
+  return false;
 }
 
 /** parse and validate a message from the network; anything malformed is null */

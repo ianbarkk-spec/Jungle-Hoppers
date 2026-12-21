@@ -106,6 +106,13 @@ try {
     check(parseInt(after.replace(/\D/g, '')) > parseInt(before.replace(/\D/g, '')), `a glow-bug the guest collects counts for the host (${before} -> ${after})`);
     const guestBugs = await b.locator('.bugs').textContent();
     check(parseInt(guestBugs.replace(/\D/g, '')) >= 1, 'and for the guest');
+    // the guest turns the phone upright for 12 s: they must still be in the room afterwards
+    await b.bringToFront();
+    await b.setViewportSize({ width: 390, height: 844 });
+    await b.waitForTimeout(12000);
+    await b.setViewportSize({ width: 844, height: 390 });
+    await b.waitForTimeout(800);
+    check(await a.evaluate(() => window.__jh.world.players.size) === 2 && await b.evaluate(() => !!window.__jh.game && window.__jh.session.state === 'playing'), 'a guest who holds the phone upright for 12 s is still in the room');
     // the guest leaves: the host carries on alone
     await b.close();
     await a.waitForFunction(() => window.__jh.world.players.size === 1, null, { timeout: 15000 }).then(() => check(true, 'when the guest leaves, the host keeps playing'), () => check(false, 'when the guest leaves, the host keeps playing'));

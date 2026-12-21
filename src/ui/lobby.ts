@@ -53,15 +53,17 @@ export function showJoin(root: HTMLElement, onJoin: (code: string) => void, onBa
   input.addEventListener('input', () => { input.value = normaliseCode(input.value); err.hidden = true; go.disabled = input.value.length !== 4; });
   const err = el('div', 'error'); err.hidden = true;
   const row = el('div', 'row');
-  const go = button('Join', () => { if (input.value.length === 4) onJoin(input.value); }, 'big');
+  let busy = false;
+  const submit = () => { if (!busy && input.value.length === 4) onJoin(input.value); };
+  const go = button('Join', submit, 'big');
   go.disabled = true;
   row.append(button('Back', () => { s.remove(); onBack(); }, 'ghost'), go);
   card.append(input, err, row); s.appendChild(card);
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && input.value.length === 4) onJoin(input.value); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
   setTimeout(() => input.focus(), 50);
   return {
     setError(t) { err.hidden = !t; err.textContent = t ?? ''; },
-    setBusy(b) { go.disabled = b || input.value.length !== 4; go.textContent = b ? 'Joining…' : 'Join'; },
+    setBusy(b) { busy = b; go.disabled = b || input.value.length !== 4; go.textContent = b ? 'Joining…' : 'Join'; },
     close() { s.remove(); },
   };
 }

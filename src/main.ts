@@ -1,7 +1,7 @@
 import './ui/ui.css';
 import { audio } from './audio/engine';
 import { voice } from './audio/voice';
-import { defaultSave, loadSave, writeSave, type SaveData } from './core/save';
+import { loadSave, writeSave, type SaveData } from './core/save';
 import { NO_INPUT, type PlayerInput } from './core/types';
 import { World } from './core/world';
 import { Game } from './game';
@@ -19,6 +19,7 @@ import { joinMessage, showJoin, showLobby, type LobbyView } from './ui/lobby';
 import { showInstallCard, showMenu, showMessage } from './ui/menu';
 import { showPause } from './ui/pause';
 import { showResults } from './ui/results';
+import { latestOnly } from './ui/attempt';
 import { installRotateCard, onViewportChange } from './ui/rotate';
 
 const params = new URLSearchParams(location.search);
@@ -58,6 +59,7 @@ async function boot() {
   let closeOverlay: (() => void) | null = null;
   let pausedByMenu = false;
   let roomCode = '';
+  const joinAttempts = latestOnly();
   let t = 0;
   const keys = new Set<string>();
   let keyYaw = 0;
@@ -87,6 +89,7 @@ async function boot() {
 
   function toMenu() {
     closeOverlay?.(); closeOverlay = null;
+    joinAttempts.cancel();
     game?.quit(); game = null;
     closeSession();
     joining = null; pausedByMenu = false;
@@ -127,6 +130,7 @@ async function boot() {
         closeOverlay = showMessage(ui, 'The game ended', 'The room closed, or this device lost touch with it. Your glow-bugs and relics are saved. If the room is still open you can join again with the same code.', [{ label: 'Main Menu', go: () => { closeOverlay = null; toMenu(); } }]);
       },
     });
+    controls.resetCamera();
     controls.setVisible(true);
   }
 
@@ -166,12 +170,15 @@ async function boot() {
   function startJoin() {
     const join = showJoin(ui, async (code) => {
       join.setBusy(true); join.setError(null);
+      const stillWanted = joinAttempts.begin();
       try {
         const transport = LOCAL_NET ? await LoopbackTransport.join(code) : await PeerTransport.join(code);
+        if (!stillWanted()) { transport.close(); return; }   // they tapped Back (or tried again) while this was connecting
+        closeSession();
         const s = new GuestSession(transport, self());
         session = s; roomCode = code;
         joining = { s, lobby: null, join };
-      } catch (e) { join.setBusy(false); join.setError(joinMessage((e as Error).message)); }
+      } catch (e) { if (stillWanted()) { join.setBusy(false); join.setError(joinMessage((e as Error).message)); } }
     }, () => toMenu());
     closeOverlay = () => join.close();
   }
@@ -216,7 +223,13 @@ async function boot() {
   let lastFrame = performance.now();
   const loop = createLoop((dt) => {
     t += dt;
-    if (rotate.portrait()) return;            // nothing moves while the "turn your phone" card is up
+    if (rotate.portrait()) {
+      // the "turn your phone" card is up. A host (or solo player) simply waits; a guest keeps talking to the room,
+      // standing still, so the host does not think they have gone
+      controls.releaseAll();
+      if (session instanceof GuestSession) { if (game) game.step(dt, { ...NO_INPUT, camYaw: lastInput.camYaw }); else tickJoining(dt); }
+      return;
+    }
     tickJoining(dt);
     if (game) { lastInput = readInput(dt); game.step(dt, lastInput); }
   }, () => {
@@ -230,7 +243,7 @@ async function boot() {
   // when the app goes to the background, stop; a frame gap must never fast-forward the game
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      loop.stop(); audio.suspend();
+      loop.stop(); audio.suspend(); controls.releaseAll();
       if (game && session instanceof HostSession && !pausedByMenu) openPause();
     } else { lastFrame = performance.now(); audio.resume(); loop.start(); }
   });
@@ -250,7 +263,6 @@ async function boot() {
   let seen = false; try { seen = storage.getItem('jungle-hoppers-install-seen') === '1'; } catch { /* ignore */ }
   if (!standalone && !seen && !DEBUG) showInstallCard(ui, () => { try { storage.setItem('jungle-hoppers-install-seen', '1'); } catch { /* ignore */ } toMenu(); });
   else toMenu();
-  void defaultSave;
 }
 void boot();
 

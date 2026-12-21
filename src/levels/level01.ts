@@ -102,6 +102,8 @@ bugRing(0, CLIFF + 1, -103, 2.5, 6);
 walls(-112, -132, 14, CLIFF, 16);
 ground(-14, -112, 14, -132, -9, 'dirt');
 water.push({ min: v3(-14, -9, -132), max: v3(14, -4, -112) });
+box(-20, -16, -112, -14, 1.01, -132, 'stone'); box(14, -16, -112, 20, 1.01, -132, 'stone');   // ravine sides, down past the water
+box(-20, -16, -111.99, 20, -5.99, -100, 'stone'); box(-20, -16, -132.01, 20, -5.99, -140, 'stone'); // and under both cliffs
 for (const z of [-115.5, -122, -128.5]) { vines.push({ anchor: v3(0, CLIFF + 12, z), length: 10 }); box(-3, CLIFF + 12, z - 0.4, 3, CLIFF + 12.8, z + 0.4, 'wood', false); }
 box(-14, CLIFF + 12.8, -112, -2.5, CLIFF + 14, -132, 'leaf', false); box(2.5, CLIFF + 12.8, -112, 14, CLIFF + 14, -132, 'leaf', false);
 // a way back up for anyone who falls: roots on the near cliff, reached by swimming
@@ -111,7 +113,7 @@ bugArc(v3(0, CLIFF + 1, -112), v3(0, CLIFF + 1, -115.5), 3, 1.2);
 bugArc(v3(0, CLIFF + 1.2, -116.5), v3(0, CLIFF + 1.2, -121), 4, 1.5);
 bugArc(v3(0, CLIFF + 1.2, -123), v3(0, CLIFF + 1.2, -127.5), 4, 1.5);
 bugArc(v3(0, CLIFF + 1, -129), v3(0, CLIFF + 1, -132.5), 3, 1.2);
-bugLine(v3(-9, -4.6, -116), v3(-9, -4.6, -128), 5);
+bugLine(v3(4, -4.6, -116), v3(8, -4.6, -113.6), 5);                                           // these lead a fallen player to the roots
 
 // ---------- 6. Far side, steps down, and the fallen-tree tunnel (z -132 .. -160)
 box(-20, -6, -132, 20, CLIFF, -138, 'stone');

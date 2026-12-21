@@ -26,3 +26,14 @@ describe('createLoop', () => {
     expect(steps).toBe(0);
   });
 });
+
+describe('a crash in one frame', () => {
+  it('does not stop the loop: later frames still step and render', () => {
+    let steps = 0, renders = 0, errors = 0;
+    const l = createLoop(() => { steps++; if (steps === 1) throw new Error('boom'); }, () => renders++, undefined, () => errors++);
+    l.start(); l.frame(0);
+    expect(() => l.frame(20)).not.toThrow();
+    l.frame(40);
+    expect(steps).toBe(2); expect(errors).toBe(1); expect(renders).toBeGreaterThanOrEqual(1);
+  });
+});
