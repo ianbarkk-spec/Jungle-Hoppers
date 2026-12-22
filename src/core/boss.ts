@@ -7,6 +7,8 @@ export type BossState = {
   pos: Vec3; yaw: number; hp: number; maxHp: number; baseHp: number; phase: 1 | 2 | 3;
   ai: BossAI; t: number; targetId: string | null;
   cooldown: number; aim: Vec3; from: Vec3; dur: number; roared: number; hurtT: number; hitCd: number; campT: number;
+  /** shortest gap between hits that count; it shrinks with more players so a team is not held back */
+  hitEvery: number;
 };
 export const OLD_SCAR = {
   hp: 90, swipeDamage: 1, pounceDamage: 2, pounceWindup: 1.0, blindSideBonus: 1.5, radius: 1.6,
@@ -16,13 +18,14 @@ export const OLD_SCAR = {
 
 export type BossTuning = { summons?: [EnemyKind[], EnemyKind[]]; pounceFromStart?: boolean; speed?: number };
 export function createBoss(pos: Vec3, hp: number = OLD_SCAR.hp): BossState {
-  return { pos: { ...pos }, yaw: 0, hp, maxHp: hp, baseHp: hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0, hitCd: 0, campT: 0 };
+  return { pos: { ...pos }, yaw: 0, hp, maxHp: hp, baseHp: hp, phase: 1, ai: 'sleep', t: 0, targetId: null, cooldown: 0.8, aim: v3(0, 0, 0), from: v3(0, 0, 0), dur: 0, roared: 1, hurtT: 0, hitCd: 0, campT: 0, hitEvery: OLD_SCAR.hitEvery };
 }
 
 /** more players, more health: half again per extra player, so a team cannot simply mob him */
 export function scaleBossForPlayers(b: BossState, players: number): void {
   b.maxHp = Math.round(b.baseHp * (1 + 0.5 * (Math.max(1, players) - 1)));
   b.hp = b.maxHp;
+  b.hitEvery = Math.max(0.18, OLD_SCAR.hitEvery / Math.max(1, players));
 }
 
 /** his left is +X when he faces +Z */
@@ -34,7 +37,7 @@ function onLeft(b: BossState, p: Vec3): boolean {
 export function damageBoss(b: BossState, amount: number, from: Vec3): number {
   // his hide only gives so often: hits that land sooner than that glance off, however many players swing
   if (b.ai === 'dead' || amount <= 0 || b.hitCd > 0) return 0;
-  b.hitCd = b.ai === 'stunned' ? OLD_SCAR.hitEvery / 2 : OLD_SCAR.hitEvery;
+  b.hitCd = b.ai === 'stunned' ? b.hitEvery / 2 : b.hitEvery;
   const dealt = Math.min(b.hp, onLeft(b, from) ? amount * OLD_SCAR.blindSideBonus : amount);
   b.hp -= dealt;
   b.hurtT = 0.2;

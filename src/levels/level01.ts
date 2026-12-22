@@ -236,7 +236,7 @@ export const level01: LevelDef = {
   glowbugs,
   relics: [v3(11.5, -2.6, -73.5), RELIC2, RELIC3],
   weaponPickups: [{ pos: STICK, weapon: 'stick' }, { pos: v3(0, 0.6, -23), weapon: 'blaster' }],
-  heartPickups: [v3(-8, 0.8, -90), v3(18, 0.8, -208), v3(0, 0.8, -238.5)],
+  heartPickups: [v3(-8, 0.8, -90), v3(18, 0.8, -208), v3(0, 0.8, -238.5), v3(-13, 0.8, -247), v3(13, 0.8, -247)],
   enemies,
   bossArena: { min: v3(-AX, -1, AZ1), max: v3(AX, 20, AZ0 - 1.5) },
   bossSpawn: v3(0, 0, -272),

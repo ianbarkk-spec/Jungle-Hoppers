@@ -98,3 +98,29 @@ describe('the boss is tougher with more players', () => {
     expect(w.boss.ai).not.toBe('sleep'); expect(w.boss.maxHp).toBe(135);
   });
 });
+
+describe('bosses are fair for a team', () => {
+  it('two players can hurt him twice as often as one, so a team is never slower than playing alone', () => {
+    const solo = createBoss(v3(0, 0, 0)); scaleBossForPlayers(solo, 1); solo.ai = 'stalk';
+    const duo = createBoss(v3(0, 0, 0)); scaleBossForPlayers(duo, 2); duo.ai = 'stalk';
+    const hitsIn = (b: ReturnType<typeof createBoss>, seconds: number) => {
+      let n = 0;
+      for (let t = 0; t < seconds; t += 1 / 60) { b.hitCd = Math.max(0, b.hitCd - 1 / 60); if (damageBoss(b, 1, v3(-5, 0, 0)) > 0) n++; }
+      return n;
+    };
+    const a = hitsIn(solo, 10), d = hitsIn(duo, 10);
+    expect(d).toBeGreaterThanOrEqual(a * 2 - 2);
+    // time to beat him at full pace: the team must not need longer than a lone player
+    expect(duo.maxHp / (d / 10)).toBeLessThanOrEqual(solo.maxHp / (a / 10) + 0.5);
+  });
+  it('every arena has hearts to pick up, and the later bosses are not tougher than a first-timer can manage', async () => {
+    const { LEVELS } = await import('../levels/index');
+    for (const l of LEVELS.filter(x => x.id > 1)) {
+      const inArena = l.heartPickups.filter(h => h.z < l.bossArena.max.z && h.z > l.bossArena.min.z).length;
+      expect(inArena).toBeGreaterThanOrEqual(2);
+      expect(l.boss!.hp).toBeLessThanOrEqual(110);
+      expect(l.boss!.speed ?? 1).toBeLessThanOrEqual(1.05);
+      expect(l.boss!.summons[0].length).toBeLessThanOrEqual(2);
+    }
+  });
+});

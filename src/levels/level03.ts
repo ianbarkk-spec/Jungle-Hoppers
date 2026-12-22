@@ -30,8 +30,8 @@ k.clearing(20).hint('This is their supply road. Every crate has the claw on it.'
   ]).relic(13);
 
 export const level03 = k.build(3, 'The Bamboo Road', {
-  name: 'SERGEANT RATTLE', hp: 120, fur: 0xe8b83a, scale: 2.3, scar: false, pounceFromStart: true, speed: 1.15,
-  summons: [['soldier', 'soldier'], ['soldier', 'soldier', 'soldier']], rewardId: 'slideKick', reward: 'Slide Kick',
+  name: 'SERGEANT RATTLE', hp: 95, fur: 0xe8b83a, scale: 2.3, scar: false, pounceFromStart: true, speed: 1.0,
+  summons: [['soldier'], ['soldier', 'soldier']], rewardId: 'slideKick', reward: 'Slide Kick',
 }, {
   intro: [
     'The freed monkeys know the Legion’s road through the bamboo. Food, blasters, chains: all of it rolls this way, up to the Tyrant.',

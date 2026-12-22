@@ -31,8 +31,8 @@ k.clearing(22).hint('The drums are close. Stay behind the sandbags when they sho
   ]).relic(14);
 
 export const level02 = k.build(2, 'The Mangrove Front', {
-  name: 'MUDJAW', hp: 110, fur: 0x9a7240, scale: 2.5, scar: false,
-  summons: [['soldier', 'soldier'], ['soldier', 'soldier', 'spider']], rewardId: 'swimDash', reward: 'Swim Dash',
+  name: 'MUDJAW', hp: 90, fur: 0x9a7240, scale: 2.5, scar: false,
+  summons: [['soldier'], ['soldier', 'soldier']], rewardId: 'swimDash', reward: 'Swim Dash',
 }, {
   intro: [
     'Past the bone gate the ground turns to mud. Sandbags. Stakes. Red flags with the claw. The Legion has dug in.',

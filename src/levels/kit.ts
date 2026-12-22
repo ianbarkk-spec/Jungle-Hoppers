@@ -200,6 +200,7 @@ export class Kit {
     this.box(-AX, y - 6, g1 + 0.01, -9, y + 16, g1, 'stone'); this.box(9, y - 6, g1 + 0.01, AX, y + 16, g1, 'stone');
     for (const [px, pz] of [[-9, g1 - 13], [9, g1 - 13], [-9, g1 - 31], [9, g1 - 31]]) this.box(px - 1.2, y, pz - 1.2, px + 1.2, y + 5, pz + 1.2, 'stone');
     this.props.push({ kind: 'bones', pos: v3(-5, y, g1 - 22) }, { kind: 'bones', pos: v3(6, y, g1 - 26) }, { kind: 'banner', pos: v3(-AX + 1.2, y, g1 - 3), yaw: 0 }, { kind: 'banner', pos: v3(AX - 1.2, y, g1 - 3), yaw: 0 });
+    this.hearts.push(v3(-13, y + 0.8, g1 - 7), v3(13, y + 0.8, g1 - 7));   // two hearts inside every arena
     this.route.push({ k: 'run', z: g1 - 4 });
     while (this.relics.length < 3) this.relics.push(v3(-AX + 4 + this.relics.length * 3, y + 1, g1 - 40));
     return {

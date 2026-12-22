@@ -31,8 +31,8 @@ k.clearing(18).hint('Their lookout is at the top of the trees. The only way is u
   ]).relic(13);
 
 export const level04 = k.build(4, 'The Canopy Outpost', {
-  name: 'CAPTAIN TALON', hp: 135, fur: 0xd0502c, scale: 2.5, scar: true, pounceFromStart: true, speed: 1.1,
-  summons: [['soldier', 'soldier', 'spider'], ['soldier', 'soldier', 'soldier', 'spider']], rewardId: 'swingLaunch', reward: 'Swing Launch',
+  name: 'CAPTAIN TALON', hp: 105, fur: 0xd0502c, scale: 2.5, scar: true, pounceFromStart: true, speed: 1.05,
+  summons: [['soldier', 'spider'], ['soldier', 'soldier', 'spider']], rewardId: 'swingLaunch', reward: 'Swing Launch',
 }, {
   intro: [
     'From the canopy, Captain Talon’s lookouts can see every path in the jungle. While they watch, nobody else gets free.',
